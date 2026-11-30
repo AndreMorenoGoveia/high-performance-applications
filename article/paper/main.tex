@@ -6,32 +6,36 @@
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{amsmath,amssymb,amsfonts}
-\usepackage{multirow}
 \usepackage{array}
-\usepackage{float}
-\usepackage{caption}
+\usepackage[font=small,labelsep=period]{caption}
 \usepackage{xcolor}
 \usepackage{url}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds,decorations.pathreplacing}
 \usepackage[hidelinks]{hyperref}
 
 \graphicspath{{./figures/}}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\floatpagefraction}{0.8}
+\input{figures/figstyle.tex}
+\let\oldthebibliography\thebibliography
+\renewcommand{\thebibliography}[1]{\oldthebibliography{#1}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
 
 % Todos os números de resultados vêm de sw/results/*.json via sw/make_paper_assets.py
 \input{generated/macros_numbers.tex}
 \input{generated/macros_quartus.tex}
 \input{generated/macros_ablation.tex}
+\input{generated/macros_ptq.tex}
 
-\newenvironment{exemplo}[1]{\par\smallskip\noindent\textbf{Exemplo (#1).}\ \itshape}{\par\smallskip}
+\title{Deslocamento como Alternativa à Multiplicação em Aceleradores de Hardware para LLMs Recorrentes}
 
-\title{Precisão de Estado e Decaimento sem Multiplicador no \emph{Scan} Seletivo do Mamba-2 em Hardware}
-
-% TODO: completar afiliação e e-mail institucional
 \author{André Goveia\inst{1}}
 
-\address{Programa de Pós-Graduação -- Aplicações de Alto Desempenho\\
-  \email{andre@instituicao.edu.br}
+\address{Escola Politécnica -- Universidade de São Paulo (USP)\\
+  São Paulo -- SP -- Brasil\\
+  \email{andremorgov@usp.br}
 }
 
 \begin{document}
@@ -40,85 +44,59 @@
 \maketitle
 
 \begin{abstract}
-Language and signal models based on the Transformer must keep every past input, so their memory grows with the input length. State space models such as Mamba-2 keep a fixed-size summary of the past instead, updated at every step like a bank of first-order recursive (IIR) filters whose coefficients depend on the input. This update, the \emph{selective scan}, is the part of the model that hardware must run step by step, and it multiplies every state element by a decay coefficient at every step. The coefficients that give the model long memory sit very close to 1, where cheap shift-only arithmetic fails, and short fixed-point state registers stop decaying, an effect analogous to the dead band of fixed-point IIR filters. This paper asks whether the decay multiplier can be removed without losing accuracy, and how much state precision is needed. We use the complement power-of-two decay $1-2^{-k}$, applied with one shift and one subtraction (the same form used by QMamba for post-training quantization and by shift-based moving averages in DSP), in a per-token bimodal form $\{2^{-k}, 1-2^{-k}\}$ that we call CPoT, and quantify the state precision it requires in an integer scan. A 16-bit truncating state reaches only \SqnrLegacy~dB of datapath SQNR, while a 32-bit state with 10 guard bits and rounding reaches \SqnrProposed~dB, on par with a Q1.15 multiplier (\SqnrMult~dB). Models trained with the hardware constraints and evaluated with the bit-exact integer scan keep FP32 accuracy on ECG5000 and short-range recall, and match the multiplier baseline on long-range recall; on a task that requires gradual forgetting, CPoT reaches \acc{win}{S5cpots32}\% against \acc{win}{S4}\% for plain power-of-two decay and \acc{win}{S2multq15}\% for the multiplier baseline, while the naive 16-bit state drops to \acc{win}{S5cpots16}\% (worse in all 10 seeds) and solves none of the long-range recall seeds. On an Intel Cyclone~V, used as a measurement vehicle, the CPoT scan lane uses \DspCpot{} DSP blocks instead of \DspMult{} for the same throughput, at the cost of more logic and, in a vectorless estimate, more dynamic power. In a 45\,nm open-source ASIC flow (Nangate45, OpenROAD) at the same \AsicIsoMhz~MHz clock, it is \AsicAreaSaving{} smaller and uses \AsicEnergySaving{} less energy per step than the multiplier lane, with a lower maximum frequency (\AsicFmaxCpot{} vs.\ \AsicFmaxMult~MHz). The RTL is checked bit-exactly against an integer reference model (\VerTotal{} outputs, \VerMism{} mismatches).
+State Space Models (SSMs) avoid the quadratic cost of attention with a fixed-size state, and their variants already rival Transformers as language models. Their element-wise selective scan does not fit GPU matrix units. In this study, I replace the decay multiplier with $1-2^{-k}$ (a shift and a subtraction), which needs a 32-bit state with guard bits and rounding. Without retraining, Mamba-2 models up to 1.3B parameters stay within half a LAMBADA accuracy point of a conventional Q1.15 fixed-point multiplier. Synthesized for a Cyclone~V FPGA, the hardware uses \DspSaving{} fewer DSPs, delivers 2.1$\times$ the token throughput on the same chip, and is bit-exact on the board up to \BoardPassMhz\,MHz. In 45\,nm ASIC, it takes an estimated \AsicAreaSaving{} less area and \AsicEnergySaving{} less energy.
 \end{abstract}
 
 \begin{resumo}
-Modelos de linguagem e de sinais baseados no Transformer precisam guardar todas as entradas passadas, e sua memória cresce com o comprimento da entrada. Modelos de espaço de estados como o Mamba-2 guardam um resumo de tamanho fixo do passado, atualizado a cada passo como um banco de filtros recursivos (IIR) de primeira ordem cujos coeficientes dependem da entrada. Essa atualização, o \emph{scan seletivo}, é a parte do modelo que o hardware precisa executar passo a passo, e ela multiplica cada elemento do estado por um coeficiente de decaimento a cada passo. Os coeficientes que dão memória longa ao modelo ficam muito próximos de 1, onde a aritmética só com deslocamentos falha, e registradores de estado curtos em ponto fixo param de decair, efeito análogo à zona morta de filtros IIR em ponto fixo. Este artigo investiga se o multiplicador do decaimento pode ser eliminado sem perda de acurácia e quanta precisão o estado precisa. Usamos o decaimento pelo complemento em potência de dois, $1-2^{-k}$, aplicado com um deslocamento e uma subtração (a mesma forma usada pelo QMamba na quantização pós-treino e pelas médias móveis por deslocamento em DSP), numa forma bimodal por passo, $\{2^{-k}, 1-2^{-k}\}$, que chamamos de CPoT, e quantificamos a precisão de estado que ele exige num \emph{scan} inteiro. Um estado de 16 bits com truncamento atinge só \SqnrLegacy~dB de SQNR no \emph{datapath}, enquanto um estado de 32 bits com 10 bits de guarda e arredondamento atinge \SqnrProposed~dB, no nível de um multiplicador Q1.15 (\SqnrMult~dB). Modelos treinados com as restrições do hardware e avaliados com o \emph{scan} inteiro bit-exato mantêm a acurácia FP32 no ECG5000 e na recordação de curto alcance, e empatam com o baseline com multiplicador na de longo alcance; numa tarefa que exige esquecimento gradual, o CPoT atinge \acc{win}{S5cpots32}\%, contra \acc{win}{S4}\% da potência de dois simples e \acc{win}{S2multq15}\% do baseline com multiplicador, enquanto o estado ingênuo de 16 bits cai para \acc{win}{S5cpots16}\% (pior nas 10 sementes) e não resolve nenhuma semente da recordação de longo alcance. Numa Intel Cyclone~V, usada como veículo de medida, a \emph{lane} de \emph{scan} CPoT usa \DspCpot{} blocos DSP em vez de \DspMult{} para a mesma vazão, ao custo de mais lógica e, numa estimativa sem simulação, de mais potência dinâmica. Num fluxo ASIC aberto de 45\,nm (Nangate45, OpenROAD), na mesma frequência de \AsicIsoMhz~MHz, ela ocupa \AsicAreaSaving{} menos área e gasta \AsicEnergySaving{} menos energia por passo que a \emph{lane} com multiplicador, com frequência máxima menor (\AsicFmaxCpot{} contra \AsicFmaxMult~MHz). O RTL foi conferido bit a bit contra um modelo de referência inteiro (\VerTotal{} saídas, \VerMism{} divergências).
+Modelos de espaço de estados (SSMs) trocam o custo quadrático da atenção por um estado fixo, e suas variações já rivalizam com Transformers. Seu \emph{scan} seletivo, uma recorrência, não usa as unidades matriciais das GPUs. Neste estudo, troco o multiplicador do decaimento por $1-2^{-k}$ (deslocamento e subtração), o que exige estado de 32 bits, bits de guarda e deslocamento arredondado. Sem retreino, em Mamba-2 de até 1,3B, a acurácia no LAMBADA fica a até \PtqLqMax{} ponto da obtida com o multiplicador Q1.15 convencional. Sintetizado numa FPGA Cyclone~V, o \emph{hardware} usa \DspSaving{} menos DSPs, processa \ChipSpeedup$\times$ mais \emph{tokens} por segundo no mesmo chip e é bit-exato na placa até \BoardPassMhz\,MHz. Em ASIC de 45\,nm, estima-se \AsicAreaSaving{} menos área e \AsicEnergySaving{} menos energia.
 \end{resumo}
 
 % =============================================================================
 \section{Introdução}
+\label{sec:intro}
 % =============================================================================
 
-\subsection{Motivação: memória de tamanho fixo}
-Modelos de sequência processam entradas que chegam uma após a outra: palavras de um texto, amostras de um eletrocardiograma, quadros de áudio. O Transformer, base dos modelos de linguagem atuais, processa cada nova entrada consultando \emph{todas} as anteriores (mecanismo de atenção) e, para isso, guarda uma cópia de cada uma delas, o \emph{KV-cache}. Essa memória cresce linearmente com o comprimento $L$ da sequência: mesmo um Transformer pequeno, com a largura do modelo usado neste trabalho (2 camadas, 64 canais, valores em INT8), guardaria $2 \cdot 2 \cdot 64 = 256$ bytes por passo, ou 1\,MiB para $L = 4.096$.
+O Transformer \cite{vaswani2017attention}, base dos grandes modelos de linguagem, gera cada novo \emph{token} comparando-o com todos os anteriores. O custo de cada passo e a memória crescem com o comprimento $L$ da sequência, e o custo total com $L^2$ (Figura~\ref{fig:overview}a). Os modelos de espaço de estados (SSMs) seletivos, como o Mamba \cite{gu2024mamba} e o Mamba-2 \cite{dao2024transformers}, surgiram como alternativa sem essa limitação. Em vez de consultar o passado, eles o resumem num \emph{estado} de tamanho fixo, atualizado a cada passo com custo constante (16\,KiB no modelo usado aqui, qualquer que seja $L$).
 
-Modelos de espaço de estados seletivos, como o Mamba \cite{gu2024mamba} e o Mamba-2 \cite{dao2024transformers}, não guardam o passado; guardam um \emph{estado} de tamanho fixo que o resume e é atualizado a cada passo. Para quem vem de hardware, a forma mais simples de entender esse estado é como um filtro recursivo (IIR) de primeira ordem, $h_t = a\,h_{t-1} + b\,x_t$: o coeficiente $a$ define por quanto tempo uma entrada continua influenciando o estado (com $a = 0{,}999$, cerca de mil passos). O Mamba-2 é um banco de milhares desses filtros em paralelo, com uma diferença importante: $a$ e $b$ mudam a cada passo em função da própria entrada, de modo que o modelo decide o que lembrar e o que esquecer. No modelo usado aqui o estado ocupa 16\,KiB qualquer que seja $L$.
+Os SSMs já competem entre os grandes modelos de linguagem. O Nemotron 3 Ultra \cite{nvidia2026nemotron3ultra}, de 550B parâmetros e majoritariamente Mamba-2, fica a poucos pontos de modelos abertos de porte semelhante que usam só atenção, como o GLM-5.1 \cite{glm2026glm51} e o Kimi-K2.6 \cite{kimi2026k26}, e perto do Claude Sonnet 4 \cite{anthropic2025claude4} no SWE-bench. Mesmo assim, gera texto 4,8 a 5,9$\times$ mais rápido que eles. Fora da linguagem, em sequências de DNA de milhões de bases, o Mamba iguala o Transformer com 3 a 4$\times$ menos parâmetros \cite{gu2024mamba}.
 
-\subsection{O problema, em termos de hardware}
-A atualização do estado, chamada de \emph{scan seletivo}, é a parte do Mamba que precisa ser executada passo a passo: $h_t$ depende de $h_{t-1}$. Em GPUs, o treino e o processamento de um texto de entrada inteiro reescrevem o \emph{scan} como multiplicações de matrizes em blocos \cite{dao2024transformers}; mas na geração token a token, em aceleradores dedicados e em FPGAs, ele é executado como recorrência, por uma unidade de hardware própria \cite{li2024marca,wei2025lightmamba,fastmamba2025}. Essa unidade enfrenta três obstáculos:
+\begin{figure}[tb]
+\centering
+\resizebox{0.84\textwidth}{!}{\input{figures/fig_overview.tex}}
+\caption{(a) O custo de gerar cada \emph{token} cresce com a posição no Transformer e é constante num SSM. (b) Num acelerador para SSMs, as projeções vão para a matriz de MACs, e o \emph{scan}, para uma unidade própria junto da memória do estado.}
+\label{fig:overview}
+\end{figure}
+
+O hardware atual, porém, não acompanha essa mudança. As GPUs (\emph{graphics processing units}) concentram sua capacidade em unidades de multiplicação de matrizes, e as projeções lineares de um SSM se encaixam bem nelas. A operação central do SSM não se encaixa. Cada elemento do estado é um filtro recursivo (IIR) de primeira ordem, $h_t = a\,h_{t-1} + b\,x_t$, em que o coeficiente $a$ define por quanto tempo uma entrada continua influenciando o estado, e o Mamba-2 é um banco de milhares desses filtros, que calcula $a$ e $b$ a partir da entrada a cada passo. Essa atualização, o \emph{scan seletivo}, é uma recorrência elemento a elemento que a geração executa passo a passo \cite{li2024marca,wei2025lightmamba,fastmamba2025}, sem usar as unidades matriciais e lendo e escrevendo o estado inteiro da memória externa (DRAM) a cada \emph{token}, leitura que o relatório do Nemotron 3 Ultra aponta como limite da velocidade de geração \cite{nvidia2026nemotron3ultra}. O acelerador para SSMs que proponho, ou uma GPU com um bloco dedicado, mantém o estado numa memória estática no chip (SRAM) junto de uma \emph{unidade de scan}, ao lado da matriz de unidades de multiplicação e acumulação (MACs) das projeções (Figura~\ref{fig:overview}b). Sem o tráfego com a DRAM, o custo passa a ser a conta feita em cada elemento do estado. Neste trabalho, projeto e avalio essa unidade.
+
+O custo dominante dessa unidade é multiplicar cada elemento do estado, a cada passo, pelo coeficiente de decaimento $a$, chamado $\bar{A}_t$ no Mamba. No Nemotron 3 Ultra, cada camada Mamba tem 256 cabeças de 64 canais com 128 estados, o que dá cerca de dois milhões de multiplicações de decaimento por camada e por \emph{token}. Em 45\,nm, uma multiplicação inteira de 32 bits gasta cerca de 3,1\,pJ, contra 0,1\,pJ de uma soma \cite{horowitz2014energy}. Trocá-la por deslocamentos de bits esbarra em dois obstáculos. Os canais de memória longa têm $\bar{A}_t$ entre $0{,}90$ e $0{,}999$, e não há potência de dois entre $0{,}5$ e $1$, então aproximar $\bar{A}_t \approx 2^{-k}$ apaga essas memórias. Um canal com $\bar{A}_t=0{,}99$, que lembra por cerca de 100 passos, vira $0{,}5$ e esquece em um ou dois. E um estado curto em ponto fixo para de decair quando fica pequeno, a \emph{zona morta} de filtros IIR \cite{oppenheim2010dtsp}.
+
+O objetivo deste trabalho é eliminar o multiplicador do decaimento na unidade de \emph{scan} do Mamba-2 sem perder a acurácia do modelo em ponto flutuante e medir quanto isso economiza em hardware. Aproximar um coeficiente próximo de 1 por $1-2^{-k}$, aplicado como $h - (h \gg k)$, não é novo. É a média móvel exponencial por deslocamento, clássica em processamento de sinais, que o QMamba já usa na quantização pós-treino \cite{li2025qmamba}. Este trabalho faz quatro contribuições.
 \begin{enumerate}
-  \item \textbf{Um multiplicador por elemento do estado.} A cada passo, cada elemento do estado é multiplicado pelo coeficiente de decaimento. Com milhares de elementos, são milhares de multiplicações por passo, e multiplicadores são o recurso mais caro (blocos DSP em FPGAs, área e energia em ASICs).
-  \item \textbf{Coeficientes próximos de 1.} Os canais de memória longa têm $a$ entre $0{,}90$ e $0{,}999$. A troca óbvia, aproximar $a$ por uma potência de dois ($a \approx 2^{-k}$) e multiplicar com um deslocamento de bits, falha: não existe potência de dois entre $0{,}5$ e $1$, e todos esses canais perdem a memória.
-  \item \textbf{Precisão do estado.} Mesmo com o coeficiente certo, um estado em ponto fixo curto com deslocamento truncado para de decair quando fica pequeno. É o mesmo fenômeno da \emph{zona morta} de filtros IIR em ponto fixo, conhecido em processamento digital de sinais: o canal ``congela'' num valor que deveria ter sido esquecido.
+  \item Proponho o CPoT, uma aproximação do decaimento que escolhe a cada passo entre $2^{-k}$ e $1-2^{-k}$, usa só deslocamento e subtração e preserva as memórias longas que a potência de dois simples apaga.
+  \item Mostro que esse deslocamento cria uma zona morta no estado inteiro e que um estado de 32 bits, com bits de guarda e deslocamento arredondado, a elimina.
+  \item Mostro que a aritmética resultante mantém a acurácia em modelos que treino com ela e, sem retreino, em modelos de linguagem Mamba-2 de até 1,3B parâmetros, sem diferença significativa em relação ao multiplicador usual em ponto fixo Q1.15 (1 bit de sinal e 15 fracionários).
+  \item Projeto uma \emph{lane} de \emph{scan} em Verilog, no nível de transferência entre registradores (RTL), verifico-a bit a bit em simulação e numa placa e meço seu custo contra uma \emph{lane} com multiplicador Q1.15 numa FPGA (\emph{field-programmable gate array}), chip reconfigurável cuja lógica fica em ALMs (\emph{adaptive logic modules}) e cujos multiplicadores são blocos DSP (\emph{digital signal processing}) dedicados, e num ASIC (\emph{application-specific integrated circuit}), chip fabricado para uma única função.
 \end{enumerate}
-
-\subsection{Objetivo e questões de pesquisa}
-O objetivo deste trabalho é \textbf{eliminar o multiplicador do decaimento na unidade de \emph{scan} do Mamba-2, substituindo-o por deslocamento e subtração, sem perda de acurácia em relação ao modelo em ponto flutuante, e medir quanto isso economiza em hardware}. Isso se desdobra em quatro questões:
-\begin{description}
-  \item[QP1 (coeficiente).] Que aproximação do coeficiente por deslocamentos preserva memórias longas?
-  \item[QP2 (precisão).] Quantos bits, e que tipo de arredondamento, o estado inteiro precisa para que o decaimento funcione?
-  \item[QP3 (acurácia).] Modelos treinados com o \emph{scan} inteiro proposto mantêm a acurácia FP32? A aproximação proposta supera a potência de dois simples em tarefas que exigem memória de duração intermediária?
-  \item[QP4 (custo).] Quanto a unidade proposta custa em blocos DSP, lógica, frequência, área e energia, comparada a uma unidade com multiplicador, numa FPGA e num processo ASIC?
-\end{description}
-
-\subsection{Contribuições e escopo}
-\textbf{O que não é novo.} Aproximar um coeficiente próximo de 1 por $1-2^{-k}$ e aplicá-lo como $h - (h \gg k)$ é a média móvel exponencial por deslocamento, clássica em DSP, e já foi usada no Mamba pelo QMamba \cite{li2025qmamba}, na quantização pós-treino de modelos de visão. A zona morta de filtros IIR em ponto fixo também é conhecida \cite{oppenheim2010dtsp}. O que este trabalho acrescenta é o que falta para essa forma funcionar num \emph{scan} inteiro em hardware.
-
-\textbf{Contribuições.} (1) Uma análise da precisão do estado inteiro no \emph{scan} seletivo com decaimento por deslocamento: a implementação ingênua (16 bits, truncamento) congela os canais de memória longa, o efeito aparece na acurácia de modelos treinados, e 32 bits com 10 bits de guarda e arredondamento o eliminam. Não encontramos essa análise em trabalhos de SSM, incluindo os que usam o deslocamento. (2) Uma \emph{lane} de \emph{scan} parametrizável em Verilog, sem multiplicador no decaimento, conferida bit a bit contra um modelo de referência e medida contra uma \emph{lane} com multiplicador numa FPGA Intel Cyclone~V (Quartus) e num processo ASIC de 45\,nm (Yosys e OpenROAD). (3) Um \emph{scan} treinado já com as restrições do hardware (escalas em potência de dois, passo $\Delta_t = 2^{-j}$, decaimento CPoT), avaliado com a aritmética bit-exata do RTL em dados reais e em tarefas de memória, incluindo uma tarefa que exige esquecimento gradual e separa o complemento da potência de dois simples. (4) Dois refinamentos de projeto: o código bimodal por passo $\{2^{-k}, 1-2^{-k}\}$ (CPoT) e a obtenção do código $(m,k)$ por uma tabela de 16 entradas indexada pelo expoente de $\Delta_t$, sem calcular $\exp$ em hardware.
-
-\textbf{Escopo.} O objeto de estudo é a unidade de \emph{scan}. As projeções lineares do modelo usam INT8 convencional (W8A8), como em aceleradores Mamba existentes \cite{fastmamba2025}, e não são analisadas. A FPGA é usada como veículo de medida: síntese, posicionamento e análise de \emph{timing} no Intel Quartus dão números reais de blocos DSP, lógica e frequência para comparar variantes da unidade no mesmo dispositivo. Para área e energia, que são as métricas naturais de uma unidade dentro de uma GPU ou NPU, o mesmo RTL passa por um fluxo ASIC aberto (Yosys e OpenROAD) com a biblioteca Nangate45. Os números das duas plataformas valem como comparação relativa entre variantes; não há execução em placa nem chip fabricado.
-
-\textbf{Organização.} A Seção~\ref{sec:fund} apresenta os conceitos necessários; a Seção~\ref{sec:rel}, os trabalhos relacionados; a Seção~\ref{sec:arq}, a unidade de \emph{scan}; a Seção~\ref{sec:metodologia}, a metodologia em detalhe; a Seção~\ref{sec:res}, os resultados, organizados pelas questões de pesquisa; e as Seções~\ref{sec:limitacoes} e~\ref{sec:conc}, limitações e conclusões.
+As Seções~\ref{sec:res-coef} a \ref{sec:res-hw} avaliam as contribuições nessa ordem.
 
 % =============================================================================
 \section{Fundamentação}
 \label{sec:fund}
 % =============================================================================
 
-\subsection{Do filtro de primeira ordem ao Mamba-2}
-\textbf{Um filtro, um estado.} Considere o filtro $h_t = a\,h_{t-1} + b\,x_t$ com $0 < a < 1$. Uma entrada isolada em $t=0$ deixa no estado o valor $b\,x_0\,a^t$ depois de $t$ passos: decai exponencialmente. A \emph{constante de tempo} $\tau = -1/\ln a$ é o número de passos até essa influência cair a $1/e \approx 37\%$. Para $a$ próximo de 1, $\tau \approx 1/(1-a)$.
-
-\begin{exemplo}{constantes de tempo}
-$a = 0{,}5$ dá $\tau \approx 1{,}4$ passos; $a = 0{,}9$ dá $\tau \approx 9{,}5$; $a = 0{,}999$ dá $\tau \approx 1.000$. Um canal que precisa lembrar algo visto mil passos atrás precisa de $a$ na terceira casa decimal de $1$.
-\end{exemplo}
-
-\textbf{O Mamba-2.} O Mamba-2 \cite{dao2024transformers} organiza muitos desses filtros em $H$ \emph{cabeças}. Cada cabeça $h$ tem $P$ canais de entrada, e cada canal tem $N$ estados. Para o canal $p$ no passo $t$:
+\subsection{Recorrência seletiva do Mamba-2}
+No filtro $h_t = a\,h_{t-1} + b\,x_t$ com $0<a<1$, uma entrada em $t=0$ deixa no estado $b\,x_0\,a^t$ após $t$ passos. A \emph{constante de tempo} $\tau = -1/\ln a \approx 1/(1-a)$ é o número de passos até essa influência cair a 37\%, cerca de 10 com $a=0{,}9$ e 1.000 com $a=0{,}999$. O Mamba-2 \cite{dao2024transformers} organiza esses filtros em $H$ cabeças de $P$ canais com $N$ estados, e a recorrência de cada canal é
 \begin{equation}
   \bar{A}_t = \exp(-\Delta_t A_h), \qquad
   \mathbf{h}_t = \bar{A}_t\, \mathbf{h}_{t-1} + \Delta_t\, x_t\, \mathbf{B}_t, \qquad
   y_t = \mathbf{C}_t^{\top} \mathbf{h}_t + D_h x_t ,
   \label{eq:ssd}
 \end{equation}
-com $\mathbf{h}_t, \mathbf{B}_t, \mathbf{C}_t \in \mathbb{R}^N$. Lendo cada termo:
-\begin{itemize}
-  \item $x_t$ é a entrada do canal e $y_t$ a sua saída;
-  \item $\bar{A}_t$ é o coeficiente $a$ do filtro, comum aos $N$ estados da cabeça; $A_h > 0$ é aprendido e fixo após o treino;
-  \item $\Delta_t > 0$ é o \emph{passo de tempo}, calculado a partir da entrada. $\Delta_t$ grande faz $\bar{A}_t$ pequeno (esquecer depressa) e escreve a entrada com mais força; $\Delta_t$ pequeno faz o estado ignorar a entrada e lembrar o passado;
-  \item $\mathbf{B}_t$ diz em quais dos $N$ estados escrever, e $\mathbf{C}_t$ quais ler; ambos também vêm da entrada.
-\end{itemize}
-Como $\Delta_t$, $\mathbf{B}_t$ e $\mathbf{C}_t$ dependem da entrada, o modelo é \emph{seletivo}: decide, a cada passo, o que guardar. Executar a Eq.~\ref{eq:ssd} ao longo da sequência é o \emph{scan}. No modelo usado aqui ($H=4$, $P=32$, $N=16$), cada camada tem $4 \cdot 32 \cdot 16 = 2.048$ elementos de estado, e cada um é multiplicado por $\bar{A}_t$ a cada passo.
+com $\mathbf{h}_t, \mathbf{B}_t, \mathbf{C}_t \in \mathbb{R}^N$. $A_h>0$ é fixo após o treino, e o passo $\Delta_t>0$, que o modelo calcula da entrada, controla o esquecimento. Um $\Delta_t$ grande escreve a entrada com força, e um pequeno preserva o passado, enquanto $\mathbf{B}_t$ e $\mathbf{C}_t$ dizem em quais estados escrever e de quais ler, o que torna o modelo \emph{seletivo}. No modelo que treino ($H=4$, $P=32$, $N=16$), cada camada tem 2.048 elementos de estado.
 
-\textbf{O bloco completo.} Um bloco Mamba-2 recebe um vetor de $D$ canais por passo e: (1) aplica uma projeção linear de entrada que produz $x$, $\mathbf{B}$, $\mathbf{C}$, $\Delta$ e um sinal de \emph{gate} $z$; (2) passa $x$ por uma convolução causal curta e pela não linearidade SiLU; (3) executa o \emph{scan}; (4) multiplica $y$ por $\mathrm{SiLU}(z)$; e (5) aplica a projeção de saída e soma o resultado à entrada. Este trabalho trata apenas do passo (3).
-
-\subsection{Quantização}
-\textbf{Quantizar} é representar um número real $v$ por um inteiro $q$ e uma escala $s$, com $v \approx s\,q$. Em INT8, $q \in [-127, 127]$. Se $s$ é uma potência de dois, mudar de escala é um deslocamento de bits. Para que o modelo funcione bem depois de quantizado, usamos \emph{quantization-aware training} (QAT): a quantização é simulada durante o treino, e o modelo aprende parâmetros que funcionam bem depois de arredondados. Como o arredondamento tem derivada zero, usamos o estimador \emph{straight-through} (STE): na ida o valor é arredondado; na volta, o gradiente passa como se o arredondamento fosse a identidade.
-
-\subsection{Coeficiente com deslocamentos: PoT e CPoT}
-Multiplicar por $2^{-k}$ é deslocar $k$ bits à direita ($h \gg k$), operação praticamente gratuita em hardware. Aproximar $\bar{A}_t$ por uma potência de dois (PoT) tem um problema na faixa que interessa: os valores possíveis são $1, 0{,}5, 0{,}25, \dots$, e não há nenhum entre $0{,}5$ e $1$. Com $k \geq 1$, todo canal lento vira $0{,}5$ ($\tau \approx 1{,}4$ passos); com $k \geq 0$, vira $1$ e nunca esquece.
-
-A saída é aproximar por potência de dois não o coeficiente, mas o seu \emph{complemento} $1 - \bar{A}_t$, que é pequeno exatamente nos canais lentos. A ideia não é nova: $y \mathrel{+}= (x - y) \gg k$ é a forma usual de uma média móvel exponencial em microcontroladores e DSPs, e o QMamba \cite{li2025qmamba} a usa para quantizar $\bar{A}$ após o treino em modelos de visão (\emph{log-to-shift quantization}, escolhida por tensor quando a mediana de $\bar{A}$ passa de $0{,}9$). Aqui usamos uma variante bimodal escolhida \emph{por passo}, que chamamos de CPoT (\emph{complementary power-of-two}). Como $\exp(-\Delta_t A_h) \approx 1 - \Delta_t A_h$ quando o produto é pequeno:
+\subsection{Coeficiente com deslocamentos}
+Multiplicar por $2^{-k}$ é deslocar $k$ bits à direita ($h \gg k$). A quantização em potência de dois (PoT) é comum em redes neurais \cite{miyashita2016log}, mas na faixa que interessa ela falha. Com $k\geq1$, todo canal lento vira $0{,}5$ ($\tau \approx 1{,}4$), e com $k\geq0$ vira 1 e nunca esquece (Figura~\ref{fig:coef}a). A saída é aproximar por potência de dois o \emph{complemento} $1-\bar{A}_t$, pequeno justamente nos canais lentos. Uso uma forma bimodal escolhida por passo, o CPoT (\emph{complementary power-of-two}), definido por
 \begin{equation}
   \bar{A}^{\mathrm{CPoT}}(m,k) =
   \begin{cases}
@@ -129,111 +107,38 @@ A saída é aproximar por potência de dois não o coeficiente, mas o seu \emph{
   \bar{A}^{\mathrm{CPoT}} h = \begin{cases} h \gg k\\ h - (h \gg k)\end{cases},
   \label{eq:cpot}
 \end{equation}
-com $k \in \{1,\dots,15\}$ escolhido por arredondamento no domínio logarítmico de cada ramo. O ramo $m=1$ custa um deslocamento e uma subtração.
+em que arredondo $k \in \{1,\dots,15\}$ no domínio logarítmico. Por exemplo, $\bar{A}_t=0{,}998$ tem complemento $0{,}002 \approx 2^{-9}$, e $1-2^{-9}$ dá $\tau=512$ contra 500 do valor exato. Os níveis distam uma oitava de $\tau$, e o CPoT-2, $1-2^{-k_1} \mp 2^{-k_2}$, refina com um segundo deslocamento. Como também quantizo $\Delta_t$ como $2^{-j}$ e $A_h$ é fixo, o código $(m,k)$ de cada cabeça depende só de $j$ e cabe numa tabela de 16 entradas.
 
-\begin{exemplo}{CPoT}
-$\bar{A}_t = 0{,}998$ tem complemento $0{,}002 \approx 2^{-9}$, então $k = 9$ e $\bar{A}^{\mathrm{CPoT}} = 1 - 2^{-9} \approx 0{,}99805$ ($\tau = 512$ contra $500$ do valor exato). Na faixa $[0{,}90;\,0{,}999]$ o CPoT tem \LevelsCpot{} níveis, de $k=3$ a $k=10$, um por oitava de $\tau$.
-\end{exemplo}
-
-Como os níveis ficam uma oitava de $\tau$ distantes, o erro de $\tau$ pode chegar a cerca de 40\%. A variante CPoT-2 ($1 - 2^{-k_1} \mp 2^{-k_2}$) usa um segundo deslocamento para refinar e foi avaliada só em software. Como também quantizamos $\Delta_t = 2^{-j}$ e $A_h$ é fixo depois do treino, o código $(m,k)$ de cada cabeça depende só de $j$: é uma tabela de 16 entradas, e o hardware não precisa calcular $\exp$.
+\begin{figure}[tb]
+\centering
+\resizebox{0.92\textwidth}{!}{\input{figures/fig_coef.tex}}
+\caption{(a) Constantes de tempo que cada esquema representa. A potência de dois simples não tem nenhum nível na faixa de memória longa, e o CPoT tem um por oitava de $\tau$. (b) O valor $h=1.023$ nas duas larguras de estado, alinhadas pelo bit menos significativo (células escuras valem 1). Sem bits de guarda, o deslocamento descarta todos os bits e o estado congela. Com $G=10$, eles ficam acima do corte e o estado continua decaindo.}
+\label{fig:coef}
+\end{figure}
 
 \subsection{Precisão necessária no estado}
 \label{sec:precisao}
-Com estado inteiro e deslocamento truncado, $h \gg k = 0$ sempre que $0 \leq h < 2^k$. Nesse caso $h - (h \gg k) = h$: o decaimento para e o canal congela. É a zona morta (\emph{deadband}) de filtros IIR em ponto fixo \cite{oppenheim2010dtsp}, aqui no pior caso, porque o deslocamento descarta todos os $k$ bits de baixo. Para $h < 0$ o deslocamento aritmético dá $-1$ e o estado sobe de 1 em 1 até zero, o que cria uma assimetria entre valores positivos e negativos.
-
-\begin{exemplo}{zona morta}
-Num estado de 16 bits sem bits de guarda, $h$ é medido em unidades do produto $B_t x_t$, que vai até $\pm16.129$ com entradas INT8. Com $k = 10$, qualquer $0 \le h < 2^{10} = 1.024$ congela: cerca de 6\% do maior valor que pode ser injetado. Um impulso de $4.096$ unidades deveria decair para $75$ em $4\tau$ passos, mas para em $1.023$.
-\end{exemplo}
-
-A correção combina três medidas: (i) $G$ \emph{bits de guarda}, isto é, o estado guarda $h \cdot 2^{G}$ e ganha $G$ bits fracionários; (ii) arredondamento para o mais próximo, $s = (h + 2^{k-1}) \gg k$, que torna o comportamento simétrico; e (iii) estado de 32 bits com saturação, para que os bits de guarda não reduzam a faixa. A zona morta não desaparece, mas cai para $|h| < 2^{k-1}$ na escala com guarda, ou seja, $2^{k-1-G}$ unidades do produto $B_t x_t$: meia unidade para $k = G = 10$. A injeção $\Delta_t x_t B_t$ vira $((x_t B_t) \ll G) \gg j$, e a leitura, $y_t = (\sum_n C_t[n]\,h_t[n]) \gg G$.
-
-\subsection{Recursos de uma FPGA Cyclone~V}
-A FPGA usada como veículo de medida, a Intel Cyclone~V \texttt{5CSEBA6U23I7} (placa DE10-Nano), tem três tipos de recurso relevantes \cite{intel_cyclone5_handbook}. \textbf{ALMs} (41.910) são os blocos lógicos: cada um tem uma tabela de consulta adaptativa que implementa uma função de até 6 entradas (ou duas menores), somadores dedicados e registradores. \textbf{Blocos DSP} (112) contêm multiplicadores de precisão variável: três de 9$\times$9 bits, dois de 18$\times$18 ou um de 27$\times$27 por bloco. \textbf{M10K} (553) são blocos de RAM de 10\,Kbit. Os blocos DSP são o recurso mais escasso para multiplicações: trocá-los por lógica faz sentido quando a lógica disponível sobra, e é isso que a QP4 mede.
+Com estado inteiro e deslocamento truncado, $h \gg k = 0$ sempre que $0 \leq h < 2^k$, e então $h - (h \gg k) = h$ e o decaimento para (Figura~\ref{fig:coef}b). É a zona morta no pior caso, porque o deslocamento descarta todos os $k$ bits de baixo. Num estado de 16 bits com entradas inteiras de 8 bits (INT8), o produto $B_t x_t$ vai até $\pm16.129$, e com $k=10$ qualquer valor abaixo de 1.024, cerca de 6\% do máximo, congela. A correção combina $G$ \emph{bits de guarda} (o estado guarda $h \cdot 2^G$), arredondamento, $(h + 2^{k-1}) \gg k$, e estado de 32 bits com saturação, para que a guarda não reduza a faixa. A zona morta cai para $2^{k-1-G}$ unidades de $B_t x_t$, meia unidade com $k=G=10$.
 
 % =============================================================================
 \section{Trabalhos Relacionados}
 \label{sec:rel}
 % =============================================================================
 
-\textbf{Mamba em baixa precisão.} O Quamba \cite{chiang2025quamba,chiang2025quamba2} quantiza Mamba-1 e Mamba-2 para 8 e 4 bits após o treino, com o \emph{scan} em INT8 na GPU. Bi-Mamba \cite{tang2024bimamba}, Slender-Mamba \cite{yu2025slendermamba} e Ternary Mamba \cite{ganesaraja2026ternarymamba} usam pesos binários ou ternários nas projeções, mas mantêm o \emph{scan} em ponto flutuante. Nenhum deles trata de como executar o decaimento sem multiplicador nem da precisão do estado inteiro.
+Trabalhos de quantização do Mamba \cite{chiang2025quamba,chiang2025quamba2} e aceleradores em FPGA e ASIC \cite{li2024marca,wei2025lightmamba,fastmamba2025,kim2025emamba} reduzem a precisão das projeções, aproximam a exponencial ou usam escalas em potência de dois, mas mantêm $\bar{A}_t h$ como multiplicação. O mais próximo em objetivo \cite{fuketa2026fqmamba2} troca a exponencial por potência de dois num Mamba-2 inteiro, mas mantém os produtos elemento a elemento em DSP. O QMamba \cite{li2025qmamba} usa $h-(h \gg q)$, como o ramo lento do CPoT, mas na quantização pós-treino de modelos de visão, com aritmética simulada em GPU e sem análise da zona morta. Nenhum trata da zona morta criada pelo próprio deslocamento, nem mede uma unidade de \emph{scan} sem multiplicador contra uma com multiplicador.
 
-\textbf{Aceleradores de Mamba.} O MARCA \cite{li2024marca} é um acelerador ASIC simulado para Mamba-1 com multiplicadores densos e aproximações por partes das funções não lineares. O LightMamba \cite{wei2025lightmamba} e o FastMamba \cite{fastmamba2025} são aceleradores Mamba-2 para FPGAs de grande porte (Alveo, Versal, Virtex-7), com pesos de 4 e 8 bits. O LightMamba restringe a potências de dois os \emph{fatores de re-escala} da quantização, não o coeficiente $\bar{A}_t$; o decaimento continua sendo uma multiplicação. O eMamba \cite{kim2025emamba} (FPGA ZCU102 e ASIC de 22\,nm) aproxima a exponencial e usa escalas PoT; o Mamba-X \cite{yoon2025mambax} executa o \emph{scan} num arranjo sistólico com a exponencial numa unidade de funções especiais; o ViM-Q \cite{lyu2026vimq} (FPGA ZCU102) mantém o SSM em precisão mais alta. O trabalho de Fuketa e Hioki \cite{fuketa2026fqmamba2} é o mais próximo em objetivo: um Mamba-2 totalmente inteiro (pesos ternários, ativações INT8), treinado com QAT, em que a exponencial é trocada por potência de dois, implementado numa FPGA Ultra96-V2; pelo que descreve, os produtos elemento a elemento continuam numa unidade de multiplicação em DSP, e não há forma de complemento nem análise da precisão do estado. Fora do Mamba, o HFRWKV \cite{liu2026hfrwkv} calcula o decaimento do RWKV com uma tabela de 256 entradas. Em todos, $\bar{A}_t h$ é uma multiplicação.
-
-\textbf{Decaimento por deslocamento e precisão do estado.} O trabalho mais próximo é o QMamba \cite{li2025qmamba}, que aproxima $\bar{A} \approx 1 - 2^{-q}$ e aplica $h - (h \gg q)$, como o ramo lento do CPoT. Ele é quantização pós-treino de modelos de visão em GPU, com aritmética simulada, estado de 4 a 8 bits com escala por grupo temporal e nenhuma análise da zona morta do deslocamento, de bits de guarda ou do arredondamento; também não há hardware. O SSDi8 \cite{kim2026ssdi8} quantiza o SSD do Mamba-2 em 8 bits com acumulação INT32, mas o decaimento continua sendo multiplicação em ponto fixo. Trabalhos de quantização de SSMs relatam que $\bar{A}$ e o estado são as partes mais sensíveis: o PTQ4VM \cite{cho2025ptq4vm} observa que o estado em INT8 destrói a acurácia de um Vision Mamba, e o Q-S5 \cite{abreu2024qs5} chega à mesma conclusão com QAT em S5. Trabalhos recentes sobre o armazenamento do estado mostram que o erro de arredondamento realimentado pela recorrência é o problema: o PACE \cite{haller2026pace} guarda o estado em 4 bits com escalas alinhadas por canal, e o ReplaySSM \cite{liou2026replayssm} separa uma cópia de alta precisão para a recorrência. Nenhum deles trata do decaimento por deslocamento, em que o próprio deslocamento cria a zona morta, nem a corrige com bits de guarda e arredondamento.
-
-A Tabela~\ref{tab:sota} resume a comparação. Não encontramos trabalho que meça uma unidade de \emph{scan} sem multiplicador no decaimento contra uma com multiplicador, nem que analise a precisão necessária do estado inteiro quando o decaimento é feito por deslocamento.
-
-\begin{table}[htb]
-\centering
-\caption{Trabalhos relacionados: como cada um executa o \emph{scan}. $^*$Pela descrição da arquitetura no resumo.}
-\label{tab:sota}
-\footnotesize
-\setlength{\tabcolsep}{3pt}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{llllll}
-\toprule
-\textbf{Trabalho} & \textbf{Modelo} & \textbf{Projeções} & \textbf{\emph{Scan}} & \textbf{Plataforma} & \textbf{Decaimento $\bar{A}_t h$} \\
-\midrule
-Quamba/Quamba2 \cite{chiang2025quamba,chiang2025quamba2} & Mamba-1/2 & W8A8 / W4A8 & INT8 & GPU & multiplicação \\
-Bi-Mamba \cite{tang2024bimamba} & Mamba-1 & 1 bit & FP16 & GPU & multiplicação \\
-Slender-Mamba \cite{yu2025slendermamba} & Mamba-2 & 1,58 bit & FP16 & GPU & multiplicação \\
-Ternary Mamba \cite{ganesaraja2026ternarymamba} & Mamba-2 & 1,58 bit & FP16 & GPU & multiplicação \\
-MARCA \cite{li2024marca} & Mamba-1 & INT8 & FP16/INT8 & ASIC (sim.) & multiplicação \\
-LightMamba \cite{wei2025lightmamba} & Mamba-2 & W4A4 & INT, escalas PoT & Alveo U280, VCK190 & multiplicação \\
-FastMamba \cite{fastmamba2025} & Mamba-2 & W8A8 & INT, escalas PoT & Virtex-7 & multiplicação \\
-eMamba \cite{kim2025emamba} & Mamba & INT & INT, exp aprox. & ZCU102, ASIC 22\,nm & multiplicação \\
-Mamba-X \cite{yoon2025mambax} & Vision Mamba & INT8 & sistólico & ASIC (sim.) & multiplicação \\
-ViM-Q \cite{lyu2026vimq} & Vision Mamba & baixa precisão & alta precisão & ZCU102 & multiplicação \\
-SSDi8 \cite{kim2026ssdi8} & Mamba-2 & W8A8 & INT8, acum. INT32 & GPU & multiplicação \\
-Fuketa e Hioki \cite{fuketa2026fqmamba2} & Mamba-2 & 1,58 bit / INT8 & INT, exp $\to$ PoT & Ultra96-V2 & multiplicação (DSP)$^*$ \\
-QMamba \cite{li2025qmamba} & Vision Mamba & W4--8 & estado 4--8 bits (simulado) & GPU & \textbf{deslocamento} (PTQ) \\
-\midrule
-\textbf{Este trabalho} & \textbf{Mamba-2} & W8A8 & \textbf{INT, estado 32b, bit-exato} & \textbf{Cyclone V (medida)} & \textbf{deslocamento} (QAT, RTL) \\
-\bottomrule
-\end{tabular}}
-\end{table}
 
 % =============================================================================
 \section{Unidade de \emph{Scan} Proposta}
 \label{sec:arq}
 % =============================================================================
 
-A unidade proposta (\path{hw/rtl/scan_lane.v}, Verilog-2005) implementa a Eq.~\ref{eq:ssd} para um canal $x_t$ e seus $N$ estados em paralelo, com a aritmética da Seção~\ref{sec:precisao}. Chamamos essa unidade de \emph{lane}; um acelerador completo replica várias \emph{lanes}, uma por canal processado em paralelo. A cada token chegam $x_t$, $\mathbf{B}_t$, $\mathbf{C}_t$ (INT8) e os códigos $(m, k, j)$, lidos da tabela de 16 entradas da cabeça, de modo que o decaimento muda a cada passo, como exige a seletividade. A Figura~\ref{fig:lane} mostra uma das $N$ vias de estado. São três estágios:
-\begin{enumerate}
-  \item \textbf{S0}: produtos $B_t[n]\,x_t$ (INT8$\times$INT8, em DSP);
-  \item \textbf{S1}: recorrência. Para cada $n$: decaimento CPoT (deslocamento com arredondamento e subtração), injeção $((B_t x_t) \ll G) \gg j$, soma e saturação para a largura do estado. Este estágio é um laço de 1 ciclo: $h_t$ depende de $h_{t-1}$, então não pode ser dividido em mais estágios sem processar canais intercalados;
-  \item \textbf{S2}: produtos $C_t[n]\,h_t[n]$ (em DSP), árvore de soma de $N$ termos com um registrador por nível, deslocamento de $G$ bits e saturação da saída para 24 bits.
-\end{enumerate}
-Parâmetros do módulo selecionam a largura do estado, os bits de guarda, o arredondamento e o tipo de decaimento. Com \texttt{DECAY=1}, o decaimento usa um multiplicador Q1.15, $(h \cdot a + 2^{14}) \gg 15$, que é o baseline. A \emph{lane} processa um token por ciclo; a latência é de $4 + \log_2 N$ ciclos.
+A \emph{lane} que proponho, descrita em Verilog, implementa a Eq.~\ref{eq:ssd} para um canal e seus $N$ estados em paralelo, com a aritmética da Seção~\ref{sec:precisao}. A cada \emph{token} chegam $x_t$, $\mathbf{B}_t$, $\mathbf{C}_t$ em INT8 e o expoente $j$ de $\Delta_t$, que indexa a tabela da cabeça e devolve $(m,k)$, de modo que o decaimento muda a cada passo, como a seletividade exige. São três estágios (Figura~\ref{fig:lane}). S0 calcula $B_t[n]\,x_t$ em DSP. S1 é a recorrência, com decaimento, injeção, soma e saturação num laço de um ciclo, porque $h_t$ depende de $h_{t-1}$. S2 calcula $C_t[n]\,h_t[n]$ em DSP, soma os $N$ termos numa árvore e desloca $G$ bits. A \emph{lane} processa um \emph{token} por ciclo, com latência de $4+\log_2 N$ ciclos.
 
-\begin{figure}[htb]
+\begin{figure}[tb]
 \centering
-\begin{tikzpicture}[
-  font=\footnotesize, node distance=3mm and 6mm,
-  op/.style={draw, rounded corners=2pt, minimum height=7mm, align=center, fill=blue!6},
-  dsp/.style={draw, rounded corners=2pt, minimum height=7mm, align=center, fill=orange!15},
-  reg/.style={draw, fill=black!10, minimum width=2mm, minimum height=10mm, inner sep=0pt},
-  arr/.style={-{Stealth[length=2mm]}}]
-  \node (in) {$x_t,\ \mathbf{B}_t$};
-  \node[dsp, right=of in] (bx) {$B_t[n]\,x_t$\\(DSP)};
-  \node[reg, right=4mm of bx] (r0) {};
-  \node[op, right=4mm of r0] (inj) {$\ll G \gg j$};
-  \node[op, right=of inj] (add) {$+$ e sat.};
-  \node[reg, right=4mm of add] (h) {};
-  \node[above=0mm of h] {$h_t[n]$};
-  \node[op, below=6mm of add, xshift=-12mm] (dec) {$h - ((h + 2^{k-1}) \gg k)$\\CPoT, sem DSP};
-  \node[dsp, right=6mm of h] (ch) {$C_t[n]\,h_t[n]$\\(DSP)};
-  \node[op, right=of ch] (tree) {árvore\\$N$ termos};
-  \node[right=4mm of tree] (y) {$y_t$};
-  \draw[arr] (in) -- (bx); \draw[arr] (bx) -- (r0); \draw[arr] (r0) -- (inj); \draw[arr] (inj) -- (add);
-  \draw[arr] (add) -- (h); \draw[arr] (h.south) |- (dec.east); \draw[arr] (dec.north -| add.south) -- (add.south);
-  \draw[arr] (h) -- (ch); \draw[arr] (ch) -- (tree); \draw[arr] (tree) -- (y);
-  \node[below=1mm of dec, align=center, text=black!70] {códigos $(m,k,j)$ chegam com o token};
-  \node[above=7mm of bx, text=black!70] {S0};
-  \node[above=7mm of add, text=black!70] {S1: laço de 1 ciclo};
-  \node[above=7mm of tree, text=black!70] {S2};
-\end{tikzpicture}
-\caption{Uma via de estado da \emph{lane} de \emph{scan} (replicada $N=16$ vezes). Laranja: multiplicações em DSP. O decaimento CPoT (azul, embaixo) usa só soma, deslocamento e subtração; no baseline, essa caixa é um multiplicador Q1.15.}
+\resizebox{0.9\textwidth}{!}{\input{figures/fig_lane.tex}}
+\caption{Uma via de estado da \emph{lane}, replicada $N=16$ vezes. As linhas tracejadas marcam os registradores entre estágios. Só o decaimento (laranja) muda entre a proposta e o baseline.}
 \label{fig:lane}
 \end{figure}
 
@@ -242,294 +147,136 @@ Parâmetros do módulo selecionam a largura do estado, os bits de guarda, o arre
 \label{sec:metodologia}
 % =============================================================================
 
-Esta seção descreve cada etapa com detalhe suficiente para reprodução. Todos os scripts estão em \path{sw/}, e todos os números do artigo saem dos arquivos que eles geram.
+Para que a acurácia medida em software valha para o circuito, defino a aritmética inteira do \emph{scan} uma única vez num modelo de referência em software, bit-exato, que gera as saídas esperadas do RTL e substitui o \emph{scan} na avaliação dos modelos.
 
-\subsection{Visão geral: uma especificação, três usos}
-Um risco comum em co-projeto é o modelo treinado e o circuito divergirem em detalhes de aritmética (larguras, arredondamentos, saturações), de modo que a acurácia medida em software não vale para o hardware. Para evitar isso, a aritmética inteira do \emph{scan} é definida uma única vez, num \emph{modelo de referência} em Python (\path{sw/models/golden_model_bitexact.py}), e esse mesmo modelo é usado de três formas (Figura~\ref{fig:fluxo}): (a) gera as saídas esperadas para conferir o RTL; (b) substitui o \emph{scan} em ponto flutuante na avaliação dos modelos treinados (emulação inteira); e (c) é a base dos experimentos numéricos E3 e E4. A síntese no Quartus completa o fluxo com as métricas de hardware.
+\subsection{Alternativas e experimentos numéricos}
+Esta etapa testa o CPoT e a precisão do estado sem a interferência do treino (contribuições 1 e 2). O baseline é um multiplicador Q1.15, formato de 16 bits usual em processamento de sinais, porque os aceleradores de Mamba citados mantêm o decaimento como multiplicação em ponto fixo \cite{wei2025lightmamba,fuketa2026fqmamba2}. Ele usa o mesmo estado de 32 bits e a mesma \emph{lane}, de modo que só o decaimento muda entre as duas variantes. A potência de dois simples representa a quantização logarítmica usual \cite{miyashita2016log,fuketa2026fqmamba2}, e o CPoT-2 mostra o ganho de um segundo deslocamento. Para o estado, comparo o \emph{legado} ingênuo (16 bits, truncado) com a \emph{proposta} (32 bits, $G=10$, arredondado) e o \emph{baseline} (32 bits, multiplicador).
 
-\begin{figure}[htb]
-\centering
-\begin{tikzpicture}[font=\footnotesize, node distance=4mm and 8mm,
-  box/.style={draw, rounded corners=2pt, align=center, minimum height=8mm, fill=blue!6},
-  arr/.style={-{Stealth[length=2mm]}}]
-  \node[box, fill=orange!15] (g) {Modelo de referência inteiro\\\texttt{golden\_model\_bitexact.py}};
-  \node[box, right=of g, yshift=15mm] (v) {(a) Verificação do RTL\\\texttt{verify\_rtl.py} + Icarus Verilog};
-  \node[box, right=of g] (q) {(b) Emulação inteira no QAT\\\texttt{train\_ablation.py}};
-  \node[box, right=of g, yshift=-15mm] (e) {(c) Experimentos E1--E4\\\texttt{long\_range\_experiment.py}};
-  \node[box, right=of q] (p) {JSON em \texttt{sw/results/}\\$\rightarrow$ tabelas e figuras\\\texttt{make\_paper\_assets.py}};
-  \node[box, below=6mm of p] (s) {Quartus e OpenROAD\\\texttt{synth\_quartus.py}, \texttt{asic\_flow.py}};
-  \draw[arr] (g.east) -- (v.west); \draw[arr] (g) -- (q); \draw[arr] (g.east) -- (e.west);
-  \draw[arr] (v.east) -- (p); \draw[arr] (q) -- (p); \draw[arr] (e.east) -- (p); \draw[arr] (s) -- (p);
-\end{tikzpicture}
-\caption{Fluxo metodológico. Cada etapa grava um JSON; um único script gera tabelas, figura e as macros com cada número do texto.}
-\label{fig:fluxo}
-\end{figure}
+E1 quantiza 2.000 valores de $\bar{A}$ entre $0{,}90$ e $0{,}999$ e mede o erro relativo mediano de $\tau$. E2 simula 8 cabeças com $\tau$ de 16 até $L$, um estímulo em $t=0$ e ruído depois, com $L$ de 64 a 16.384, quantizando só $\bar{A}$. E3 injeta um impulso no estado inteiro, com $\bar{A}=1-2^{-k}$, e mede $h_t/h_t^{\mathrm{ideal}}$ após $4\tau$ passos (acima de 1, o estado congelou). E4 compara o \emph{scan} inteiro, com entradas INT8 aleatórias por 4.096 passos, à mesma recorrência em ponto flutuante com os mesmos códigos. E2 e E4 usam a relação sinal-ruído de quantização (SQNR), métrica padrão para comparar formatos de ponto fixo em redes neurais \cite{lin2016fixed}.
 
-\subsection{Modelo de referência inteiro}
-O modelo de referência define, bit a bit, o passo do \emph{scan}: o produto $B_t x_t$ (INT8$\times$INT8), a injeção com $G$ bits de guarda e deslocamento de $j$ bits, o decaimento (CPoT com deslocamento truncado ou arredondado, ou multiplicador Q1.15), a saturação do estado e a leitura com saturação da saída para 24 bits. Três configurações são usadas no artigo: \textbf{legado} (16 bits, $G=0$, truncamento: a implementação ingênua), \textbf{proposta} (32 bits, $G=10$, arredondamento) e \textbf{baseline} (32 bits, $G=10$, multiplicador Q1.15). O próprio script tem um autoteste que reproduz o congelamento da Seção~\ref{sec:precisao}.
+\subsection{Treinamento e tarefas}
+Esta etapa verifica se um modelo treinado com a aritmética do hardware mantém a acurácia (contribuição 3). O modelo tem \emph{embedding} linear, 2 blocos Mamba-2 ($H=4$, $P=32$, $N=16$) e classificador no último passo (\NParams{} parâmetros). O treino simula a quantização (QAT \cite{jacob2018quantization}), e a ablação muda só o \emph{scan}. S0 é ponto flutuante de 32 bits (FP32), e S1 quantiza projeções com pesos e ativações de 8 bits (W8A8) e entradas do \emph{scan}, com $\bar{A}_t$ exato. A partir de S2, as escalas de $x$, $\mathbf{B}$, $\mathbf{C}$ são estáticas e potências de dois, $\Delta_t = 2^{-j}$, e muda só $\bar{A}_t$, que é Q1.15 em S2, PoT em S3 e S4, CPoT em S5 e CPoT-2 em S6. Reavalio S2 e S5 com a recorrência inteira do modelo de referência, o que gera S2$^\dagger$, S5$^\dagger$ (estado proposto) e S5$^\ddagger$ (legado). Uso AdamW e a última época.
 
-\subsection{Verificação do RTL}
-O script \path{sw/verify_rtl.py} executa, para cada configuração da \emph{lane}: (1) gera estímulos aleatórios com semente fixa; (2) calcula as saídas esperadas no modelo de referência; (3) grava ambos em arquivos hexadecimais; (4) compila e simula o módulo com seu \emph{testbench} no Icarus Verilog 12, que aplica os estímulos ao circuito e compara cada saída com a esperada; e (5) registra o número de saídas comparadas e de divergências. O critério de aprovação é zero divergências. Os estímulos são 4 sequências de 512 tokens por configuração, com o estado zerado entre sequências: 85\% dos tokens têm decaimento lento ($\bar{A} = 1 - 10^{-u}$, $u \sim \mathcal{U}[0{,}2;\,3{,}5]$), 15\% decaimento rápido, e $j$, $x_t$, $\mathbf{B}_t$, $\mathbf{C}_t$ são aleatórios.
+O conjunto de dados ECG5000 \cite{dau2019ucr}, da coleção UCR, tem batimentos cardíacos reais com $L=140$ e 5 classes desbalanceadas, e por isso reporto também a acurácia balanceada \cite{brodersen2010balanced}. A recordação atrasada mede \emph{reter} informação, como as tarefas de cópia do LSTM \cite{hochreiter1997lstm}, com um pulso nos 8 primeiros passos indicando uma de 4 classes, seguido de ruído até o passo $L$ (256 ou 1.024). Essa tarefa favorece um estado que nunca esquece, mas modelos recorrentes também precisam descartar informação antiga \cite{gers2000forget}. Por isso criei a maioria em janela, em que, em 512 passos, o rótulo é o tipo majoritário entre 15 eventos nos últimos 64, precedidos por cerca de 112 eventos enviesados para outro tipo. Resolver exige $\tau$ entre 16 e 64 passos ($\bar{A}$ entre $0{,}94$ e $0{,}985$), onde CPoT e PoT diferem.
 
-Um teste que nunca falha não prova nada. Para confirmar que o teste detecta erros, simulamos um \emph{mutante}: a \emph{lane} proposta com o arredondamento desligado, que deve divergir do modelo de referência. A emulação inteira usada no treino é conferida contra o mesmo modelo de referência por um autoteste em \path{sw/models/mamba2_ssd_qat.py}.
+Como redes treinadas variam com a semente \cite{bouthillier2021variance}, reporto média e desvio entre sementes e, na recordação, as sementes resolvidas (acurácia acima de 90\%). A hipótese principal, estado proposto contra legado na janela, usa $t$ pareado por semente, e as demais, $t$ de Welch, Fisher ou McNemar, com correção de Holm \cite{holm1979}. Como 5 sementes não bastaram, fixei antes análises em 10 e 20 sementes com limiar de Pocock $p<0{,}0294$ \cite{pocock1977}, atingido com 10.
 
-\subsection{Modelo e treinamento}
-\label{sec:qat}
-\textbf{Modelo.} Classificador com \emph{embedding} linear da entrada para $D=64$ canais, 2 blocos Mamba-2 (expansão 2, isto é, 128 canais internos; $H=4$ cabeças de $P=32$ canais; $N=16$; convolução de 4 posições por canal), RMSNorm final e camada linear aplicada à saída do último passo, com \NParams{} parâmetros. A inicialização segue o Mamba-2: $A_h \sim \mathcal{U}[1,16]$ e $\Delta \sim \log\mathcal{U}[10^{-3}, 10^{-1}]$. O \emph{scan} de treino usa a forma em blocos de 64 passos do Mamba-2, matematicamente igual à recorrência sequencial (igualdade conferida por autoteste) e cerca de 3$\times$ mais rápida na GPU.
+\subsection{Modelos de linguagem pré-treinados}
+Esta etapa verifica se a aritmética vale em modelos de linguagem reais, sem retreino (contribuição 3). Uso os quatro Mamba-2 públicos, de 130M a 1,3B parâmetros \cite{dao2024transformers}. A quantização pós-treino isola o efeito da aritmética, como nos trabalhos de quantização do Mamba \cite{chiang2025quamba,chiang2025quamba2}. Só o \emph{scan} muda, e o resto fica em FP32.
 
-\textbf{Configurações da ablação.} A ablação muda só o \emph{scan} (Tabela~\ref{tab:configs}), de modo que a diferença entre duas linhas isola o efeito de uma escolha. S0 é o modelo inteiro em FP32. De S1 em diante, as projeções usam W8A8: pesos INT8 com escala por linha e ativações INT8 com escala por passo. Em S1 o \emph{scan} recebe $x$, $\mathbf{B}$, $\mathbf{C}$ quantizados em INT8 com escala dinâmica e usa $\bar{A}_t$ exato: é o ``\emph{scan} ideal''. A partir de S2 o \emph{scan} obedece às restrições do hardware: as escalas de $x$, $\mathbf{B}$, $\mathbf{C}$ são \emph{estáticas} e potências de dois, $2^{\lceil \log_2(m/127) \rceil}$, em que $m$ é uma média móvel (momento 0,99) do máximo absoluto observado no treino, de modo que a requantização é um deslocamento; e $\Delta_t$ é arredondado para $2^{-j}$, $j \in [0, 15]$, no domínio logarítmico. Entre S2 e S6 muda apenas a forma de $\bar{A}_t$. Todas as quantizações usam STE.
+Meço a perplexidade no teste do WikiText-2 \cite{merity2017wikitext}, em \PtqWindows{} janelas disjuntas de 2.048 \emph{tokens}, e a acurácia na última palavra do LAMBADA \cite{paperno2016lambada}, que depende de contexto longo. As variantes acrescentam uma restrição por vez. Primeiro mudo só o decaimento, depois cada entrada da \emph{lane}, e por fim uso a \emph{lane} completa. Todas usam o \emph{scan} inteiro bit-exato, com escalas estáticas calibradas em 16 mil \emph{tokens} do treino do WikiText-2.
 
-\begin{table}[htb]
-\centering
-\caption{Configurações da ablação. ``Dinâm.'': escala INT8 por passo; ``PoT est.'': escala estática em potência de dois.}
-\label{tab:configs}
-\footnotesize
-\begin{tabular}{llccl}
-\toprule
-\textbf{Id} & \textbf{Projeções} & \textbf{$x, \mathbf{B}, \mathbf{C}$} & \textbf{$\Delta_t$} & \textbf{$\bar{A}_t$} \\
-\midrule
-S0 & FP32 & FP32 & real & exato \\
-S1 & W8A8 & INT8 dinâm. & real & exato \\
-S2 & W8A8 & INT8 PoT est. & $2^{-j}$ & Q1.15 (multiplicador) \\
-S3 & W8A8 & INT8 PoT est. & $2^{-j}$ & PoT, $k\geq1$ \\
-S4 & W8A8 & INT8 PoT est. & $2^{-j}$ & PoT, $k\geq0$ \\
-S5 & W8A8 & INT8 PoT est. & $2^{-j}$ & CPoT (avaliado em RTL) \\
-S6 & W8A8 & INT8 PoT est. & $2^{-j}$ & CPoT-2 (só software) \\
-\bottomrule
-\end{tabular}
-\end{table}
+A \emph{lane} completa tem dois ajustes que não mudam o RTL. Tiro o código $(m,k)$ do $\Delta_t$ exato, que as projeções já calculam fora da \emph{lane}, e multiplico a mantissa $\Delta_t/2^{-j}$ em $x_t$ antes do INT8. Assim, a \emph{lane} continua deslocando por $j$. Também uso escala por canal em $x$, sem custo, porque a saída volta à escala original fora da \emph{lane}. Faço as comparações nos mesmos \PtqLambadaN{} exemplos e janelas, com McNemar exato no LAMBADA, \emph{bootstrap} pareado das janelas na perplexidade e correção de Holm entre os quatro modelos.
 
-\textbf{Emulação inteira.} O treino usa \emph{fake quantization}: valores arredondados, mas contas em ponto flutuante. Para medir o efeito da aritmética real do RTL, os modelos S2 e S5 já treinados são reavaliados com o \emph{scan} substituído pela recorrência inteira do modelo de referência, sem retreinar: S2$^\dagger$ (multiplicador Q1.15, 32 bits), S5$^\dagger$ (CPoT, configuração proposta) e S5$^\ddagger$ (CPoT, estado legado de 16 bits).
-
-\textbf{Treinamento.} Os hiperparâmetros estão na Tabela~\ref{tab:hparams} e são iguais para todas as configurações. Não há seleção de modelo nem parada antecipada: avalia-se o modelo da última época, o que evita usar o conjunto de teste para escolher pontos de parada. A semente de cada execução fixa a inicialização e a ordem dos lotes; os conjuntos sintéticos são gerados uma única vez (semente 7) e são os mesmos para todas as execuções.
-
-\begin{table}[htb]
-\centering
-\caption{Hiperparâmetros de treino (\path{sw/train_ablation.py}).}
-\label{tab:hparams}
-\footnotesize
-\begin{tabular}{ll}
-\toprule
-Otimizador & AdamW, \emph{weight decay} $10^{-2}$ \\
-Taxa de aprendizado & política \emph{one-cycle}, máximo $2\cdot10^{-3}$ \\
-Recorte de gradiente & norma 1 \\
-Perda & entropia cruzada \\
-Épocas / lote & ECG5000: \EpochsEcg{} / 32; tarefas sintéticas: \EpochsCueA{} / 64 \\
-Sementes & 42, 100, 2026, 7, 31 (recordação com $L=1024$: as 3 primeiras); mais 11--15 na janela e 11--17 com $L=1024$ para S2, S4, S5 (e S0, S1 com $L=1024$), totalizando 10 \\
-Software & Python 3.12, PyTorch 2.10, GPU NVIDIA RTX 3060 Laptop \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Tarefas e métricas}
-\textbf{ECG5000} \cite{ecg5000}: batimentos cardíacos extraídos de um eletrocardiograma, cada um com $L=140$ amostras, em 5 classes. Usamos a divisão oficial do arquivo UCR, com \TrainEcg{} séries de treino e \TestEcg{} de teste. As classes são desbalanceadas (a majoritária tem cerca de 58\% das amostras), então reportamos também a \emph{acurácia balanceada}, a média da taxa de acerto de cada classe, que vale 20\% para um classificador que sempre responde a classe majoritária.
-
-\textbf{Recordação atrasada} (sintética): mede a capacidade de \emph{reter} informação por $L$ passos. Cada sequência tem 8 canais. Nos 8 primeiros passos, um de 4 canais recebe um pulso de amplitude 2 que indica a classe; depois, todos os canais têm apenas ruído gaussiano ($\sigma = 0{,}1$). O modelo só responde no último passo, então precisa reter a informação por $\approx L$ passos. O acaso dá 25\%. Usamos $L=256$ (\TrainCueA{} sequências de treino, \TestCueA{} de teste) e $L=1024$ (\TrainCueB{}/\TestCueB{}). Uma versão preliminar tinha também canais de ruído com $\sigma=12$, e nela nem o modelo FP32 aprendeu a tarefa com $L\geq128$; esses canais foram removidos.
-
-\textbf{Maioria em janela} (sintética): mede a capacidade de \emph{esquecer gradualmente}, que a recordação não testa. Cada sequência tem $L=512$ passos e 4 canais com ruído gaussiano ($\sigma = 0{,}1$). Eventos são pulsos de amplitude 1 no canal 0 (tipo A) ou 1 (tipo B). Nos últimos $W=64$ passos há exatamente 15 eventos em posições aleatórias, cada um A ou B com probabilidade $1/2$; o rótulo é o tipo majoritário entre eles. Antes da janela, eventos ocorrem com taxa $0{,}25$ por passo e um viés forte (85\% de um tipo, sorteado por sequência, independente do rótulo). Um estado que nunca esquece ($\bar{A}=1$) é dominado pelos cerca de 112 eventos do histórico; um que esquece depressa ($\bar{A}\leq0{,}5$) só vê os últimos eventos. Resolver a tarefa exige constantes de tempo da ordem da janela, $\tau \approx 16$ a $64$ passos, ou seja, $\bar{A}$ entre $0{,}94$ e $0{,}985$. O acaso dá 50\%; usamos \TrainWin{} sequências de treino e \TestWin{} de teste.
-
-\textbf{Métricas.} Reportamos acurácia de teste média $\pm$ desvio padrão entre sementes. Como a recordação tende a ser ``tudo ou nada'' (a semente aprende ou fica no acaso), reportamos para ela quantas sementes a resolvem, definido como acurácia acima de 90\%.
-
-\textbf{Testes estatísticos e regra de parada.} A hipótese principal da QP3 é que, no mesmo modelo treinado, o estado proposto (32 bits) supera o legado (16 bits) na tarefa de janela; ela é testada com teste $t$ pareado por semente. As comparações entre configurações usam teste $t$ de Welch, e as contagens de sementes resolvidas, teste exato de Fisher (entre configurações) ou de McNemar (pareado). Os $p$ da família de testes da QP3 são corrigidos por Holm. Com 5 sementes a hipótese principal não atingia significância após a correção; fixamos então, antes de rodar novas sementes, uma regra de parada com até duas análises (10 e 20 sementes) e limiar de Pocock $p < 0{,}0294$ em cada uma, o que mantém o erro tipo I total em 5\%. O limiar foi atingido na primeira análise, com 10 sementes.
-
-\subsection{Experimentos numéricos de memória longa}
-Estes experimentos não envolvem treino e isolam o efeito de cada aproximação (\path{sw/long_range_experiment.py}).
-\begin{description}
-  \item[E1 (erro da aproximação).] Para 2.000 valores de $\bar{A}$ igualmente espaçados em $[0{,}90;\,0{,}999]$, calcula o valor quantizado $\hat{A}$ de cada esquema, o número de níveis distintos usados, o erro absoluto máximo $|\hat{A} - \bar{A}|$ e o erro relativo mediano da constante de tempo, $|\hat\tau - \tau|/\tau$ com $\tau = -1/\ln \bar{A}$ ($\hat\tau = \infty$ se $\hat{A} = 1$).
-  \item[E2 (leitura após $L$ passos).] Simula 8 cabeças com $\tau$ espaçado logaritmicamente de 16 até $L$, 16 canais e 16 estados, um estímulo forte em $t=0$ seguido de ruído, com $L$ de 64 a 16.384 (5 sementes). Só $\bar{A}$ é quantizado; o resto é ponto flutuante. A métrica é a relação sinal-ruído de quantização da saída final, $\mathrm{SQNR} = 10\log_{10}\big(\sum y^2 / \sum (\hat{y}-y)^2\big)$, em que $y$ é a saída com $\bar{A}$ exato e $\hat{y}$ a quantizada.
-  \item[E3 (impulso no estado inteiro).] Injeta um impulso ($B x = 64 \cdot 64$) no estado inteiro do modelo de referência, com $\bar{A} = 1 - 2^{-k}$ e $k \in \{4, 6, 8, 10, 12\}$, e acompanha $h_t$ por $4\tau$ passos. Mede a razão $h_t/h_t^{\mathrm{ideal}}$ no fim, que deve ser 1; um valor maior que 1 indica que o estado congelou.
-  \item[E4 (SQNR do \emph{datapath}).] Alimenta o \emph{scan} inteiro com entradas INT8 aleatórias por $T=4.096$ passos ($k \in [4,12]$, $j = k-1$, 3 sementes) e compara com a mesma recorrência em ponto flutuante usando os \emph{mesmos} códigos quantizados. Assim mede apenas o erro introduzido pela aritmética inteira, e não pela aproximação de $\bar{A}$.
-\end{description}
-
-\subsection{Métricas de hardware}
-Cada variante da \emph{lane} ($N=16$) é compilada isoladamente no \QuartusVersion{} para o dispositivo \texttt{5CSEBA6U23I7} por \path{sw/synth_quartus.py}, com o fluxo completo (síntese, posicionamento e roteamento, análise de \emph{timing}). Para caracterizar o bloco sem a influência dos pinos do chip, todas as portas exceto o relógio são declaradas pinos virtuais. O relógio tem restrição de 200\,MHz e o esforço de otimização é ``alto desempenho''. Reportamos ALMs, registradores e blocos DSP do relatório do \emph{fitter} e a frequência máxima (F$_{\max}$) no canto lento a 1100\,mV e 100\,$^\circ$C, o pior caso para o grau industrial deste dispositivo. Como as variantes têm a mesma vazão (um token por ciclo), a comparação é feita em recursos e F$_{\max}$ por \emph{lane}. A potência na FPGA é estimada pelo \emph{Power Analyzer} do Quartus (\path{sw/quartus_power.py}) com o projeto recompilado a 50\,MHz e taxa de chaveamento padrão de 12,5\% nas entradas, propagada sem simulação (estimativa \emph{vectorless}, que o próprio Quartus classifica como de baixa confiança).
-
-\textbf{Fluxo ASIC.} O script \path{sw/asic_flow.py} leva cada variante pelo fluxo aberto Yosys~0.38 e OpenROAD com a biblioteca Nangate45 (FreePDK45, canto típico): síntese mapeada na biblioteca, \emph{floorplan} com 45\% de utilização, posicionamento global, \texttt{repair\_design}, síntese da árvore de relógio, \texttt{repair\_timing}, posicionamento detalhado e roteamento global. Timing, área e potência são extraídos com parasitas estimados do roteamento global, sem roteamento detalhado. Cada variante é executada com dois alvos de relógio: 2,5\,ns, apertado demais para as variantes de 32 bits, de onde estimamos a F$_{\max}$ como $1/(T - \mathrm{WNS})$; e 4\,ns (250\,MHz), que todas atingem, onde comparamos área, potência e energia por passo ($P \cdot T$) na mesma frequência. A atividade das entradas é 12,5\%, a mesma da FPGA.
-
-\subsection{Reprodutibilidade}
-A Tabela~\ref{tab:repro} lista os comandos, executados a partir de \path{sw/}. O script \path{make_paper_assets.py} gera, a partir dos JSON, as tabelas, a figura e as macros \LaTeX{} com cada número citado no texto; nenhum número do artigo é digitado à mão.
-
-\begin{table}[htb]
-\centering
-\caption{Etapas de reprodução.}
-\label{tab:repro}
-\footnotesize
-\begin{tabular}{lll}
-\toprule
-\textbf{Etapa} & \textbf{Comando} & \textbf{Saída em \path{sw/results/}} \\
-\midrule
-Verificação do RTL & \texttt{python3 verify\_rtl.py} & \texttt{rtl\_verification.json} \\
-Experimentos E1--E4 & \texttt{python3 long\_range\_experiment.py} & \texttt{long\_range\_results.json} \\
-Ablação QAT (GPU) & \texttt{python3 train\_ablation.py} & \texttt{ablation\_<tarefa>.json} \\
-Síntese Quartus & \texttt{python3 synth\_quartus.py} & \texttt{quartus\_dse.json} \\
-Potência Quartus & \texttt{python3 quartus\_power.py} & \texttt{quartus\_power.json} \\
-Fluxo ASIC & \texttt{python3 asic\_flow.py 2.5 4.0} & \texttt{asic\_nangate45.json} \\
-Tabelas, figura e macros & \texttt{python3 make\_paper\_assets.py} & \texttt{paper/generated/} \\
-\bottomrule
-\end{tabular}
-\end{table}
+\subsection{Verificação e hardware}
+Esta etapa confirma que o RTL implementa a aritmética avaliada e mede seu custo em FPGA e ASIC (contribuição 4). Simulo o RTL no Icarus Verilog contra o modelo de referência e exijo zero divergências e a detecção de um mutante sem arredondamento. Compilo cada variante da \emph{lane} ($N=16$) no Quartus Prime para uma FPGA Cyclone~V, com F$_{\max}$ no canto lento. Depois, a \emph{lane} roda numa placa DE0-CV, com uma Cyclone~V menor, numa bancada que repete $10^5$ vezes 1.024 \emph{tokens}, sintéticos ou do canal de memória mais longa do Mamba-2 1,3B, e compara cada saída com a do modelo de referência. Compilo cada variante para alvos de 50 a 150\,MHz. Cada compilação gera outro posicionamento, o que dá a distribuição da F$_{\max}$ estimada, e os alvos acima dela medem a margem do silício. Num ASIC, caso de uma unidade dentro de uma GPU, as métricas naturais são área e energia por operação \cite{horowitz2014energy}, e por isso o mesmo RTL passa pelo fluxo aberto Yosys e OpenROAD \cite{ajayi2019openroad} com a biblioteca Nangate45, até o roteamento global. Estimo a F$_{\max}$ com alvo de 2,5\,ns e comparo área e energia a 250\,MHz. A energia usa a atividade de cada bit de entrada medida nos 1.024 \emph{tokens} reais do Mamba-2 1,3B, propagada pelo OpenSTA e, na FPGA, pelo Quartus.
 
 % =============================================================================
 \section{Resultados}
 \label{sec:res}
 % =============================================================================
 
-Os resultados estão organizados pelas questões de pesquisa, começando pelas que não dependem de treino.
-
-\subsection{QP1: aproximação do coeficiente}
-
-\begin{table}[htb]
-\centering
-\caption{E1 e E2: quantização de $\bar{A} \in [0{,}90;\,0{,}999]$ (níveis distintos usados, erro absoluto máximo, erro relativo mediano de $\tau$) e SQNR (dB) da leitura $y_L$ com estado em ponto flutuante (média de 5 sementes). Maior SQNR é melhor.}
-\label{tab:abar}
-\footnotesize
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{llccccccc}
-\toprule
-\textbf{Esquema} & \textbf{Hardware} & \textbf{Níveis} & \textbf{máx $|\Delta\bar{A}|$} & \textbf{Erro $\tau$} & \textbf{$L=256$} & \textbf{$L=4.096$} & \textbf{$L=16.384$} \\
-\midrule
-\input{generated/tab_abar.tex}
-\end{tabular}}
-\end{table}
-
-A Tabela~\ref{tab:abar} e a Figura~\ref{fig:longmem}(a) confirmam o que a Seção~\ref{sec:fund} antecipa para o PoT simples. Com $k\geq1$, todos os valores da faixa viram $0{,}5$: o erro mediano de $\tau$ é \TauErrPot{} e o SQNR é 0~dB, ou seja, a saída não carrega nenhuma informação do estímulo. Com $k\geq0$, todos viram $1$ e o estado nunca esquece: a leitura dos canais lentos aponta na direção certa, mas sua magnitude cresce sem controle e o SQNR fica negativo. O CPoT usa \LevelsCpot{} níveis na faixa e tem erro mediano de $\tau$ de \TauErrCpot{}; o CPoT-2 reduz esse erro para \TauErrCpotTwo{}. O multiplicador Q1.15 continua sendo o mais preciso. \textbf{Resposta à QP1:} entre as opções só com deslocamentos, o CPoT é a única que mantém constantes de tempo longas com erro limitado.
-
-\begin{figure}[htb]
+\subsection{Aproximação do coeficiente}
+\label{sec:res-coef}
+\begin{figure}[tb]
   \centering
-  \includegraphics[width=\textwidth]{fig_long_memory.pdf}
-  \caption{(a) E2: SQNR da leitura $y_L$ em função de $L$ (estado em ponto flutuante). (b) E3: resposta ao impulso do estado inteiro com $\bar{A}=1-2^{-10}$. O estado legado de 16 bits congela pouco antes de $2\tau$; o estado corrigido segue a curva ideal.}
+  \includegraphics[width=0.89\textwidth]{fig_long_memory.pdf}
+  \caption{(a) SQNR da leitura $y_L$ no E2. (b) E3 com $k=10$. O estado legado congela pouco antes de $2\tau$, e o corrigido segue a curva ideal.}
   \label{fig:longmem}
 \end{figure}
 
-\subsection{QP2: precisão do estado inteiro}
+E1 e E2 (Figura~\ref{fig:longmem}a) confirmam a Figura~\ref{fig:coef}a. Com $k\geq1$, toda a faixa vira $0{,}5$, o erro mediano de $\tau$ é \TauErrPot{} e o SQNR da leitura é 0~dB, sem informação do estímulo. Com $k\geq0$, tudo vira 1, o estado nunca esquece e o SQNR fica negativo. O CPoT usa \LevelsCpot{} níveis na faixa, com erro mediano de $\tau$ de \TauErrCpot{}, e o CPoT-2 reduz esse erro para \TauErrCpotTwo{}. O SQNR de ambos fica abaixo do multiplicador, mas positivo em todo $L$.
 
-\begin{table}[htb]
+
+\subsection{Precisão do estado inteiro}
+\label{sec:res-state}
+Com o estado legado, depois de $4\tau$ passos o estado vale \ImpLegacyTwelve$\times$ o ideal para $k=12$, e já \ImpLegacyEight$\times$ para $k=8$, porque parou de decair (Figura~\ref{fig:longmem}b). O SQNR do \emph{datapath} (E4) cai para \SqnrLegacy~dB. Com 32 bits, 10 bits de guarda e arredondamento, a resposta ao impulso coincide com a ideal para todo $k$ testado, e o SQNR sobe para \SqnrProposed~dB, no nível do multiplicador (\SqnrMult~dB). A implementação ingênua destrói justamente os canais de memória longa que o CPoT deveria preservar.
+
+\subsection{Acurácia dos modelos}
+\label{sec:res-acc}
+
+\begin{table}[tb]
 \centering
-\caption{E3 e E4: estado inteiro do RTL. Razão $h_t/h_t^{\mathrm{ideal}}$ após $4\tau$ passos de um impulso com $\bar{A} = 1-2^{-k}$ (1,00 é o ideal) e SQNR do \emph{datapath} inteiro com entradas aleatórias (3 sementes).}
-\label{tab:state}
-\footnotesize
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{lcccc}
-\toprule
-\textbf{Estado} & \textbf{$k=8$} & \textbf{$k=10$} & \textbf{$k=12$} & \textbf{SQNR E4 (dB)} \\
-\midrule
-\input{generated/tab_state.tex}
-\end{tabular}}
-\end{table}
-
-A Tabela~\ref{tab:state} confirma a análise da Seção~\ref{sec:precisao}. Com o estado legado (16 bits, truncamento), depois de $4\tau$ passos o estado vale \ImpLegacyTwelve$\times$ o ideal para $k=12$ (e já \ImpLegacyEight$\times$ para $k=8$): ele parou de decair. O SQNR do \emph{datapath} cai para \SqnrLegacy~dB. Com 32 bits, 10 bits de guarda e arredondamento, a resposta ao impulso coincide com a ideal e o SQNR sobe para \SqnrProposed~dB, no mesmo nível do baseline com multiplicador (\SqnrMult~dB). \textbf{Resposta à QP2:} o CPoT só funciona com estado de 32 bits, bits de guarda e arredondamento; a implementação ingênua de 16 bits destrói exatamente os canais de memória longa que o CPoT pretende preservar.
-
-\subsection{QP3: acurácia dos modelos treinados}
-
-\begin{table}[htb]
-\centering
-\caption{Acurácia de teste (\%, média $\pm$ desvio padrão entre sementes) no ECG5000 e na janela; na recordação, sementes que resolvem a tarefa (acurácia $>90\%$) sobre sementes treinadas. S2, S4 e S5 têm 10 sementes na janela e com $L=1024$, e S0 e S1 têm 10 com $L=1024$; as demais células têm 5 (3 com $L=1024$). $^\dagger$/$^\ddagger$: o mesmo modelo treinado, avaliado com o \emph{scan} inteiro bit-exato do RTL (configuração proposta e legada).}
+\caption{Acurácia de teste (\%, média $\pm$ desvio entre sementes) e, na recordação, sementes resolvidas. Comparações principais com 10 sementes, demais com 5 (3 com $L=1024$). $^\dagger$ e $^\ddagger$ indicam o \emph{scan} inteiro bit-exato com estado proposto e legado.}
 \label{tab:ablation}
-\footnotesize
+\scriptsize
 \setlength{\tabcolsep}{3pt}
 \resizebox{\textwidth}{!}{%
 \input{generated/tab_ablation.tex}}
 \end{table}
 
-A Tabela~\ref{tab:ablation} mostra três tipos de tarefa, que respondem a perguntas diferentes.
+No ECG5000 (Tabela~\ref{tab:ablation}), todas as configurações ficam a menos de meio ponto do FP32 (\acc{ecg}{S0}\%), exceto o PoT com $k\geq1$ (\acc{ecg}{S3}\%).
 
-\textbf{ECG5000: dados reais, sequências curtas.} Todas as configurações ficam a menos de meio ponto do FP32 (\acc{ecg}{S0}\%), exceto o PoT com $k\geq1$ (\acc{ecg}{S3}\%), que perde todos os canais lentos. O CPoT com \emph{scan} inteiro (S5$^\dagger$, \acc{ecg}{S5cpots32}\%) não custa acurácia. A acurácia balanceada, perto de 52\% em todas as linhas, incluindo o FP32, indica que o modelo pequeno quase não acerta as classes raras; isso é uma limitação do modelo, não do \emph{scan}. Com $L=140$, o ECG5000 não separa as variantes do \emph{scan}: até o estado legado (\acc{ecg}{S5cpots16}\%) passa, porque os canais não chegam a ficar pequenos o bastante para congelar.
+Na recordação, o PoT com $k\geq1$ não resolve nenhuma semente. O PoT com $k\geq0$, que nunca esquece, é o único a resolver as 10 com $L=1024$. Nesse comprimento, o treino fica instável em todas as configurações com decaimento aprendido, inclusive FP32 (\solved{cueB}{S0}) e CPoT (\solved{cueB}{S5}). Como os dois não diferem (Fisher, $p=0{,}58$), as falhas vêm do treino, não do CPoT.
 
-\textbf{Recordação: memória longa sem esquecimento.} O PoT com $k\geq1$ não resolve nenhuma semente (acurácia de \acc{cueA}{S3}\% e \acc{cueB}{S3}\%; o acaso é 25\%): com $\bar{A}=0{,}5$, a pista se perde em poucos passos. Com $L=256$, todas as outras configurações resolvem todas as sementes, \emph{incluindo o PoT com $k\geq0$}: um estado que nunca esquece ($\bar{A}=1$) é ideal para guardar uma pista e ignorar o resto, e é o único que resolve as 10 sementes com $L=1024$. Por isso a recordação sozinha não justifica o CPoT, e a tarefa de janela existe. Com $L=1024$ o treino fica instável em todas as configurações com decaimento aprendido: resolvem \solved{cueB}{S0} sementes o FP32, \solved{cueB}{S1} o W8A8, \solved{cueB}{S2} o multiplicador Q1.15 e \solved{cueB}{S5} o CPoT. A semente 14 falha no FP32, no W8A8 e no CPoT. A diferença entre FP32 e CPoT não é significativa (Fisher, $p=0{,}58$), e o CPoT empata com o multiplicador. As falhas se repetem idênticas com o \emph{scan} inteiro (S2$^\dagger$, S5$^\dagger$): são falhas de treino daquelas sementes, não da aritmética.
+A janela separa as opções de decaimento, como planejado. O PoT com $k\geq1$ esquece rápido demais (\acc{win}{S3}\%), e o PoT com $k\geq0$ não esquece o histórico enviesado (\acc{win}{S4}\%). O CPoT atinge \acc{win}{S5}\%, 6,9 pontos acima do PoT com $k\geq0$ ($p$ corrigido $=0{,}0002$). Ele não difere de forma significativa do multiplicador (\acc{win}{S2}\%, $p$ corrigido $=0{,}54$) nem do FP32 (\acc{win}{S0}\%, $p$ corrigido $=0{,}06$). O CPoT-2 também não melhora de forma significativa (\acc{win}{S6}\%), então uma oitava de resolução em $\tau$ basta.
 
-\textbf{Maioria em janela: esquecimento gradual.} É a tarefa que separa as opções de decaimento. O PoT com $k\geq1$ esquece rápido demais (\acc{win}{S3}\%), e o PoT com $k\geq0$ não esquece o histórico enviesado (\acc{win}{S4}\%). O CPoT atinge \acc{win}{S5}\%: 6,9 pontos acima do PoT com $k\geq0$ (Welch, $p$ corrigido $=0{,}0002$) e 0,6 ponto abaixo do multiplicador Q1.15 (\acc{win}{S2}\%, $p$ corrigido $=0{,}54$). Em relação ao FP32 (\acc{win}{S0}\%) a diferença é de 1,8 ponto, não significativa após a correção ($p=0{,}016$; corrigido, $0{,}06$). O CPoT-2, com o dobro de níveis, não melhora de forma significativa (\acc{win}{S6}\%, $p=0{,}70$): a resolução de uma oitava de $\tau$ basta para esta tarefa.
+O modelo avaliado com o \emph{scan} inteiro bit-exato (S2$^\dagger$, S5$^\dagger$) difere do avaliado com \emph{fake quantization} em no máximo 0,1 ponto, então os números valem para a aritmética do RTL. Já trocar só a precisão do estado do mesmo modelo (S5$^\ddagger$) derruba a janela para \acc{win}{S5cpots16}\%. A queda aparece nas 10 sementes, de 1,2 a 12,9 pontos ($t$ pareado, $p$ corrigido $=0{,}002$, abaixo do limiar de Pocock). Com $L=1024$, o estado legado não resolve nenhuma semente (\solved{cueB}{S5cpots16}, contra \solved{cueB}{S5cpots32}, McNemar, $p=0{,}016$).
 
-\textbf{O treino representa o hardware.} Em todas as tarefas e sementes, o modelo avaliado com o \emph{scan} inteiro bit-exato (S5$^\dagger$, S2$^\dagger$) difere do avaliado com \emph{fake quantization} em no máximo 0,1 ponto. Os números da QP3 valem, portanto, para a aritmética do RTL.
-
-\textbf{O estado legado degrada exatamente as tarefas longas.} Trocar só a precisão do estado do mesmo modelo treinado (S5$^\ddagger$: 16 bits, truncamento) derruba a janela para \acc{win}{S5cpots16}\%, pior que o estado de 32 bits nas 10 sementes, por 1,2 a 12,9 pontos (média 6,5; $t$ pareado, $p$ corrigido $=0{,}002$, abaixo do limiar de Pocock). Na recordação com $L=1024$, o estado legado não resolve nenhuma semente (\solved{cueB}{S5cpots16}, contra \solved{cueB}{S5cpots32} com 32 bits; McNemar exato, $p=0{,}016$), e uma delas fica em 14\%, abaixo do acaso: os canais congelados não somem, eles empurram a saída para uma resposta errada consistente. Com $L=256$, uma das 5 sementes cai para 62\%. É a confirmação, em acurácia, do que a QP2 mostra no \emph{datapath}.
-
-\textbf{Resposta à QP3:} sim, no nível do multiplicador. Com o estado de 32 bits, 10 bits de guarda e arredondamento, o \emph{scan} CPoT mantém a acurácia FP32 no ECG5000 e na recordação com $L=256$. Com $L=1024$ resolve tantas sementes quanto o multiplicador (\solved{cueB}{S5}), sem diferença significativa em relação ao FP32. Na janela fica 0,6 ponto abaixo do multiplicador e 1,8 abaixo do FP32, nenhuma das diferenças significativa. O CPoT supera com folga as duas variantes de potência de dois simples na tarefa que exige esquecimento gradual. Sem a precisão de estado adequada, o mesmo modelo perde 6,5 pontos na janela e deixa de resolver a recordação com $L=1024$.
-
-\subsection{Corretude do RTL}
-
-\begin{table}[htb]
+\begin{table}[tb]
 \centering
-\caption{Verificação da \emph{lane} de \emph{scan} contra o modelo de referência inteiro (Icarus Verilog 12).}
-\label{tab:verif}
+\caption{Mamba-2 pré-treinados sem retreino, com acurácia (Acc., \%) no LAMBADA e perplexidade (PPL) no WikiText-2. Os blocos mudam só o decaimento, acrescentam uma entrada da \emph{lane} e usam o \emph{scan} inteiro bit-exato.}
+\label{tab:ptq}
 \footnotesize
-\begin{tabular}{lcc}
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{lcccccccc}
 \toprule
-\textbf{Configuração} & \textbf{Saídas comparadas} & \textbf{Divergências} \\
+ & \multicolumn{2}{c}{\textbf{130M}} & \multicolumn{2}{c}{\textbf{370M}} & \multicolumn{2}{c}{\textbf{780M}} & \multicolumn{2}{c}{\textbf{1,3B}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+\textbf{Variante} & Acc. & PPL & Acc. & PPL & Acc. & PPL & Acc. & PPL \\
 \midrule
-\input{generated/tab_verification.tex}
+\input{generated/tab_ptq.tex}
 \end{tabular}
 \end{table}
 
-As três configurações da Tabela~\ref{tab:verif} terminam com zero divergências, e o mutante sem arredondamento foi detectado (780 de 2.048 saídas divergentes). Junto com a emulação inteira da QP3, isso liga a acurácia medida em software ao circuito: o RTL produz, bit a bit, a mesma aritmética que foi avaliada nos modelos treinados.
+Nos modelos de linguagem (Tabela~\ref{tab:ptq}), trocar só o decaimento por CPoT não muda a acurácia no LAMBADA em nenhum tamanho (McNemar, $p \geq \PtqCpotPMin$), e a perplexidade sobe de \PtqCpotPplMin{} a \PtqCpotPplMax{}, menos nos modelos maiores. A potência de dois simples destrói os quatro modelos, como previa a Seção~\ref{sec:res-coef}. A primeira \emph{lane} completa, com $\Delta_t=2^{-j}$ e INT8 por tensor como no modelo treinado, perdia muito. A ablação mostra duas causas. Arredondar $\Delta_t$ erra até $\sqrt{2}$ no decaimento e na injeção e tira até \PtqDpotDrop{} pontos, porque o modelo pré-treinado, ao contrário do treinado com QAT, nunca se adaptou a esse erro. E a escala por tensor desperdiça a faixa do INT8, porque poucos canais de $x$ são muito maiores que os demais \cite{chiang2025quamba}. Os dois ajustes da metodologia resolvem isso sem mudar o RTL.
 
-\subsection{QP4: custo em hardware}
+Com eles, a \emph{lane} CPoT com o \emph{scan} inteiro fica a \PtqLaneDropMin{}--\PtqLaneDropMax{} pontos do FP32, e no 1,3B perde \PtqLaneDropBig{} ponto e \PtqLanePplBig{} de perplexidade ($p=\PtqLanePBig$). Essa perda vem das entradas INT8 (compare com a linha INT8 por canal), não do decaimento. Contra a \emph{lane} com multiplicador Q1.15, a acurácia difere no máximo \PtqLqMax{} ponto, sem significância após a correção de Holm (menor $p$ corrigido $=\PtqLqHolm$). A perplexidade sobe até \PtqLqPplMax{}, pouco, mas de forma significativa. Em nenhuma das avaliações o estado de 32 bits saturou.
 
-\begin{table}[htb]
+\subsection{Custo em hardware}
+\label{sec:res-hw}
+As três configurações da \emph{lane} tiveram zero divergências em \VerTotal{} saídas, e a simulação detectou o mutante sem arredondamento (780 de 2.048 saídas divergentes).
+
+\begin{table}[!htb]
 \centering
-\caption{\emph{Lane} de \emph{scan} ($N=16$ estados, um token por ciclo) compilada no \QuartusVersion{} para a Cyclone~V \texttt{5CSEBA6U23I7}. F$_{\max}$ no canto lento (1100\,mV, 100\,$^\circ$C). Potência dinâmica do núcleo a 50\,MHz, estimativa sem simulação (12,5\% de chaveamento nas entradas).}
-\label{tab:quartus}
+\caption{Proposta contra baseline na mesma \emph{lane} ($N=16$). F$_{\max}$ de pior caso em \BoardBuilds{} compilações (Welch), acurácia com Holm. Em negrito, o melhor de cada linha, ou os dois quando a diferença não é significativa.}
+\label{tab:hw}
 \footnotesize
-\begin{tabular}{lccccc}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
 \toprule
-\textbf{Variante} & \textbf{ALMs} & \textbf{Registradores} & \textbf{Blocos DSP} & \textbf{F$_{\max}$ (MHz)} & \textbf{P$_{\mathrm{din}}$ (mW)} \\
+\textbf{Métrica} & \textbf{Baseline Q1.15} & \textbf{Proposta CPoT} & \textbf{Diferença} \\
 \midrule
-\input{generated/tab_quartus.tex}
+\input{generated/tab_summary.tex}
 \end{tabular}
 \end{table}
 
-A Tabela~\ref{tab:quartus} mostra a troca que o CPoT faz. A \emph{lane} proposta usa \DspCpot{} blocos DSP contra \DspMult{} do baseline com multiplicador (\DspSaving{} a menos): os 16 multiplicadores do decaimento desaparecem, e os DSPs restantes vêm de $B_t x_t$ e $C_t h_t$, que continuam sendo multiplicações. Em troca, a lógica sobe de \AlmMult{} para \AlmCpot{} ALMs, por causa dos 16 deslocadores variáveis de 32 bits com arredondamento. A F$_{\max}$ das duas é parecida (\FmaxCpot{} contra \FmaxMult{}~MHz): em ambas, o caminho crítico é o laço de 1 ciclo da recorrência, que inclui o decaimento, a soma e a saturação de 32 bits. A versão legada de 16 bits é menor e mais rápida, mas, como mostra a QP2, está numericamente errada.
+A Tabela~\ref{tab:hw} resume a comparação com o baseline. Na acurácia, as diferenças no LAMBADA e na janela não são significativas, e a perplexidade sobe 0,2\%. Na FPGA, a \emph{lane} CPoT usa \DspSaving{} menos blocos DSP, porque os 16 multiplicadores do decaimento desaparecem, e os DSPs restantes vêm de $B_t x_t$ e $C_t h_t$. A lógica cresce pelos 16 deslocadores de 32 bits, e a F$_{\max}$ sobe, limitada nas duas pelo laço da recorrência. Na FPGA, o recurso que limita é o DSP. A Cyclone~V da síntese tem 112 blocos DSP e 41.910 ALMs. Os ALMs comportariam \LanesAlmCpot{} \emph{lanes} CPoT e \LanesAlmMult{} do baseline, mas os DSPs só comportam \LanesCpot{} e \LanesMult. Com a F$_{\max}$ de \FmaxCpot{} contra \FmaxMult~MHz, o mesmo chip processa \ChipSpeedup$\times$ mais \emph{tokens} por segundo com a proposta. Com a atividade real, a potência na FPGA sobe 32\%, porque lá o multiplicador é um bloco dedicado e eficiente, e os deslocadores vão para a lógica genérica. No ASIC, onde ele é lógica sintetizada como o resto, a \emph{lane} CPoT ocupa, pela estimativa do fluxo, \AsicAreaSaving{} menos área e gasta \AsicEnergySaving{} menos energia por passo. O custo é a frequência, pelo deslocador no laço.
 
-Na Cyclone~V, com 112 blocos DSP, o número de \emph{lanes} paralelas é limitado pelos DSPs: cabem \LanesCpot{} \emph{lanes} CPoT contra \LanesMult{} do baseline, e a lógica não é o limite (\AlmCpot{} ALMs por \emph{lane}, de 41.910). Para a mesma vazão, os DSPs que o CPoT libera ficam disponíveis para as projeções lineares do modelo, as maiores consumidoras de multiplicadores.
-
-A potência na FPGA vai no sentido contrário: a potência dinâmica estimada da \emph{lane} CPoT é \QPowCpot~mW, contra \QPowMult~mW do baseline. Os deslocadores variáveis, feitos em lógica programável, gastam mais que os multiplicadores, que na FPGA são blocos dedicados e eficientes. Numa FPGA, portanto, o CPoT economiza um recurso escasso (DSP), não energia.
-
-\begin{table}[htb]
-\centering
-\caption{A mesma \emph{lane} num fluxo ASIC aberto (Yosys e OpenROAD, Nangate45, canto típico, parasitas do roteamento global). F$_{\max}$ estimada com alvo de 2,5\,ns; área, potência e energia por passo (um token, 16 estados) com relógio de \AsicIsoMhz\,MHz, atingido por todas as variantes.}
-\label{tab:asic}
-\footnotesize
-\begin{tabular}{lcccc}
-\toprule
-\textbf{Variante} & \textbf{Área ($\mu$m$^2$)} & \textbf{F$_{\max}$ (MHz)} & \textbf{Potência (mW)} & \textbf{Energia/passo (pJ)} \\
-\midrule
-\input{generated/tab_asic.tex}
-\end{tabular}
-\end{table}
-
-No ASIC (Tabela~\ref{tab:asic}), onde um multiplicador não é um bloco pronto mas lógica sintetizada, o quadro se inverte. A \emph{lane} CPoT ocupa \AsicAreaCpot~$\mu$m$^2$ contra \AsicAreaMult~$\mu$m$^2$ (\AsicAreaSaving{} menos) e gasta \AsicEnergyCpot~pJ por passo contra \AsicEnergyMult~pJ (\AsicEnergySaving{} menos). O custo é a frequência: \AsicFmaxCpot{} contra \AsicFmaxMult~MHz, porque o laço da recorrência passa a conter um deslocador variável de 32 bits com arredondamento, além da subtração, da soma e da saturação. A versão legada é a menor e a mais rápida, mas está numericamente errada.
-
-\textbf{Resposta à QP4:} depende da plataforma. Numa FPGA, o CPoT troca \DspSaving{} dos blocos DSP por mais lógica e mais potência estimada, sem perder frequência; vale a pena quando os DSPs são o limite. Num ASIC, que é o caso de uma unidade dentro de uma GPU ou NPU, o CPoT reduz área em \AsicAreaSaving{} e energia por passo em \AsicEnergySaving, com F$_{\max}$ cerca de 16\% menor.
+A F$_{\max}$ da Tabela~\ref{tab:hw} é a da análise de \emph{timing} no modelo lento de processo a 85\,°C, que garante operação em qualquer chip e condição. Na placa DE0-CV, à temperatura ambiente, o chip tem margem acima dela. Todas as execuções até \BoardPassMhz\,MHz, nas duas variantes e com estímulos sintéticos ou do Mamba-2 1,3B, reproduziram o modelo de referência em \BoardTokens{} \emph{tokens} cada, a \BoardTokPerCycle{} \emph{token} por ciclo, e a \BoardFailMhz\,MHz as duas erram. Esse limite vale só para esse chip e não substitui a F$_{\max}$ de pior caso.
 
 % =============================================================================
-\section{Limitações e Próximos Passos}
-\label{sec:limitacoes}
+\section{Discussão e Limitações}
+\label{sec:disc}
 % =============================================================================
 
-\begin{itemize}
-  \item \textbf{Métricas relativas.} Os números da FPGA e do ASIC servem para comparar variantes da unidade na mesma tecnologia. O fluxo ASIC usa uma biblioteca acadêmica de 45\,nm, canto típico, e para no roteamento global (parasitas estimados); um processo comercial e o roteamento detalhado mudariam os valores absolutos. Não houve execução em placa.
-  \item \textbf{Potência sem simulação.} As duas estimativas de potência usam atividade padrão propagada pelo circuito, não atividade de uma simulação com dados reais. Os deslocadores variáveis são sensíveis a essa hipótese: na FPGA, a estimativa atribui à lógica do CPoT uma taxa de chaveamento de 25\%, contra 7\% no baseline.
-  \item \textbf{Frequência.} O laço de 1 ciclo limita a F$_{\max}$ a cerca de 65--70\,MHz nas duas variantes na FPGA; no ASIC, o laço do CPoT é cerca de 16\% mais lento que o do multiplicador. Intercalar canais no laço (processar outro canal enquanto o primeiro termina) permitiria dividir a recorrência em mais estágios, e não foi explorado.
-  \item \textbf{Escopo do modelo.} Só o \emph{scan} foi implementado em RTL; projeções, convolução, normalizações e o controle do bloco ficam fora. Na GPU, o \emph{scan} só é executado como recorrência na geração token a token; o treino e o processamento de entradas inteiras usam a forma em blocos, que esta unidade não acelera.
-  \item \textbf{Escala e tarefas.} Modelos pequenos ($\approx$\NParams{} parâmetros) e tarefas de classificação, duas delas sintéticas. Modelos de linguagem não foram avaliados.
-  \item \textbf{Validade estatística.} As comparações principais usam 10 sementes, e as demais configurações, 5 (3 com $L=1024$); isso não basta para ordenar configurações com médias próximas, como CPoT, multiplicador e FP32 na janela. A instabilidade do treino com $L=1024$, presente também no FP32, não foi investigada (taxa de aprendizado, inicialização de $A_h$). Os conjuntos sintéticos usam uma semente de dados fixa; a semente só muda a inicialização e a ordem do treino.
-  \item \textbf{Revisão da literatura.} A busca por trabalhos anteriores combinou busca web, strings booleanas no OpenAlex (que indexa IEEE, ACM e arXiv) e \emph{snowballing} para frente; não houve acesso direto ao IEEE Xplore nem ao Scopus.
-\end{itemize}
+No ASIC, a diferença de energia vem só do decaimento, cerca de \AsicSavedPerState~pJ por elemento de estado e por passo, ou \AsicSavedPerLayer~$\mu$J por \emph{token} numa camada do Nemotron 3 Ultra ($2^{21}$ elementos), em 45\,nm e como ordem de grandeza. São estimativas relativas de um fluxo acadêmico que para no roteamento global, não medições de chip fabricado.
+
+No acelerador inteiro, a economia se dilui no acesso ao estado, que é o gargalo apontado na introdução. Cada elemento de 32 bits é lido e escrito a cada passo, o que numa SRAM local de 8\,KB custa cerca de 10\,pJ \cite{horowitz2014energy}, contra \AsicPerStateCpot{} e \AsicPerStateMult~pJ por elemento nas \emph{lanes} CPoT e com multiplicador. Com a SRAM, a economia cai para cerca de \AsicSaveWithSram{} da energia do \emph{scan}, e some se o estado vier da DRAM, que gasta mais de 1\,nJ por acesso. O estado de 32 bits também ocupa o dobro de SRAM de um estado de 16 bits, mas o baseline usa a mesma largura, e o próprio Nemotron 3 Ultra guarda o estado em 32 bits \cite{nvidia2026nemotron3ultra}.
+
+Nos modelos de linguagem, o decaimento deixa de ser o problema assim que o estado tem 32 bits, e o que resta é a perda das entradas INT8, que técnicas de supressão de \emph{outliers} como as do Quamba2 \cite{chiang2025quamba2} devem reduzir. A perda diminui com o tamanho, mas ainda falta verificar modelos híbridos de centenas de bilhões, como o Nemotron 3 Ultra, e um ajuste fino curto dos modelos pré-treinados com a aritmética da \emph{lane}, que pode recuperar a perda do INT8.
 
 % =============================================================================
 \section{Conclusão}
 \label{sec:conc}
 % =============================================================================
 
-Este trabalho investigou se o multiplicador do decaimento na unidade de \emph{scan} do Mamba-2 pode ser substituído por deslocamento e subtração. Partindo do decaimento pelo complemento em potência de dois, já usado em DSP e na quantização pós-treino do Mamba, analisamos a precisão de estado que ele exige num \emph{scan} inteiro e avaliamos uma \emph{lane} de \emph{scan} em RTL, conferida bit a bit contra um modelo de referência (\VerTotal{} saídas, \VerMism{} divergências) e caracterizada numa Cyclone~V. As respostas às questões de pesquisa foram:
-\begin{description}
-  \item[QP1.] O CPoT representa constantes de tempo longas com um deslocamento e uma subtração (erro mediano de $\tau$ de \TauErrCpot{}, contra \TauErrPot{} do PoT com $k\geq1$).
-  \item[QP2.] O estado precisa de 32 bits, bits de guarda e arredondamento: o estado ingênuo de 16 bits congela a memória longa e derruba o SQNR do \emph{datapath} de \SqnrProposed{} para \SqnrLegacy~dB.
-  \item[QP3.] Com o estado proposto, o \emph{scan} CPoT treinado com as restrições do hardware mantém a acurácia FP32 no ECG5000 e na recordação com $L=256$, empata com o multiplicador na recordação com $L=1024$ (\solved{cueB}{S5cpots32} sementes) e na janela (\acc{win}{S5cpots32}\% contra \acc{win}{S2multq15}\%) e fica 7 pontos acima da potência de dois simples; com o estado legado, o mesmo modelo cai para \acc{win}{S5cpots16}\% na janela e não resolve nenhuma semente com $L=1024$.
-  \item[QP4.] Na FPGA, a \emph{lane} CPoT usa \DspSaving{} menos blocos DSP que o baseline com multiplicador (\DspCpot{} contra \DspMult), com F$_{\max}$ equivalente, mais lógica e mais potência dinâmica estimada. Em ASIC de 45\,nm, a \AsicIsoMhz~MHz, ocupa \AsicAreaSaving{} menos área e gasta \AsicEnergySaving{} menos energia por passo, com F$_{\max}$ cerca de 16\% menor.
-\end{description}
-Ficam em aberto a potência com atividade de simulação, o roteamento detalhado do fluxo ASIC, a divisão do laço da recorrência em mais estágios e a avaliação em modelos de linguagem.
+Este trabalho mostra que deslocamento e subtração substituem o multiplicador do decaimento, desde que o estado tenha 32 bits, bits de guarda e arredondamento, sem os quais a memória longa congela. Com esse estado, modelos treinados com as restrições do hardware se igualam ao multiplicador, e modelos de linguagem Mamba-2 de até 1,3B parâmetros, sem retreino, ficam a no máximo \PtqLqMax{} ponto dele, sem diferença significativa. A \emph{lane} reproduz o modelo de referência em silício até \BoardPassMhz\,MHz. O ganho depende da tecnologia. Na FPGA, onde o multiplicador é um bloco DSP dedicado, a troca é de recurso, DSP por lógica, e o mesmo chip processa \ChipSpeedup$\times$ mais \emph{tokens} por segundo, com mais potência. Num ASIC de 45\,nm, onde tudo é lógica sintetizada, a estimativa é de \AsicAreaSaving{} menos área e \AsicEnergySaving{} menos energia por passo. Trocar o multiplicador só economiza energia onde ele não é um bloco dedicado. Ficam em aberto a potência com simulação completa do circuito, a divisão do laço e modelos maiores.
 
-\bibliographystyle{plain}
+\section*{Declaração sobre uso de Inteligência Artificial}
+Usei o Claude Opus 5.5 (Anthropic), por meio do Claude Code, na redação do texto e nos \emph{scripts} de avaliação e automação, revisei e respondo por todo o conteúdo.
+
+\bibliographystyle{abbrv}
 \bibliography{references}
 
 \end{document}

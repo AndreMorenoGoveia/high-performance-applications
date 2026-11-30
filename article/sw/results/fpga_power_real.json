@@ -1,0 +1,13 @@
+{
+  "clock_mhz": 50,
+  "source": "real_vectors_1.3b.npz",
+  "tool": "Quartus Prime Lite 25.1std Power Analyzer, per-pin toggle rates from real data (POWER_TOGGLE_RATE_PERCENTAGE, POWER_STATIC_PROBABILITY); bits that never toggle set to 0.01%",
+  "results": {
+    "scan_cpot_s32_g10_round": {
+      "core_dynamic_mw": 64.06
+    },
+    "scan_mult_q15_s32_g10": {
+      "core_dynamic_mw": 48.64
+    }
+  }
+}

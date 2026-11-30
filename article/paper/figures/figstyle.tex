@@ -1,0 +1,18 @@
+% Shared style for the TikZ figures: technical-schematic look (thin black strokes, square corners,
+% text font, grey for existing hardware, one accent colour for what this work changes).
+\definecolor{acc}{HTML}{B4501E}
+\colorlet{fgray}{black!55}
+\tikzset{
+  fig/.style={font=\footnotesize, line width=0.5pt, >={Latex[length=1.7mm,width=1.3mm]},
+              every node/.append style={execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}}},
+  blk/.style={draw, fill=white, align=center, inner sep=3pt, minimum height=6.5mm},
+  unit/.style={draw, fill=black!6, align=center, inner sep=3pt, minimum height=6.5mm},
+  hl/.style={draw=acc, line width=0.9pt, fill=acc!7, align=center, inner sep=3pt, minimum height=6.5mm},
+  op/.style={draw, circle, fill=white, inner sep=0.5pt, minimum size=4.6mm},
+  reg/.style={draw, fill=black!12, minimum width=1.6mm, minimum height=7mm, inner sep=0pt,
+              path picture={\draw ([xshift=-0.8mm]path picture bounding box.south) -- ++(0.8mm,0.9mm) -- ++(0.8mm,-0.9mm);}},
+  mux/.style={draw, fill=white, trapezium, trapezium angle=70, shape border rotate=270, minimum height=4mm, minimum width=9mm, inner sep=0pt},
+  lab/.style={font=\scriptsize, text=black!70, align=center},
+  sub/.style={anchor=north},
+  wire/.style={->},
+}

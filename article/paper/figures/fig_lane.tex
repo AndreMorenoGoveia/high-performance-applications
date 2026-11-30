@@ -1,0 +1,68 @@
+\begin{tikzpicture}[fig]
+% pipeline registers (stage boundaries) and stage labels
+\foreach \x in {2.3,7.1,9.7} \draw[black!35, densely dashed] (\x,1.0) -- (\x,-0.55);
+\node[lab, anchor=south] at (1.15,1.0) {S0};
+\node[lab, anchor=south] at (4.7,1.0) {S1, recorrência em laço de 1 ciclo};
+\node[lab, anchor=south] at (11.5,1.0) {S2, leitura};
+
+% S0
+\node[anchor=east] (in) at (0.65,0) {$x_t$};
+\node[op] (m1) at (1.3,0) {$\times$};
+\node[anchor=south] (bin) at (1.3,0.45) {$B_t[n]$};
+\draw[wire] (in) -- (m1); \draw[wire] (bin) -- (m1);
+\node[reg] (r1) at (2.3,0) {};
+\draw[wire] (m1) -- (r1);
+
+% S1, forward path
+\node[blk] (inj) at (3.55,0) {$\ll G \gg j$};
+\node[op] (add) at (4.9,0) {$+$};
+\node[blk] (sat) at (6.0,0) {sat.};
+\node[reg] (h) at (7.1,0) {};
+\draw[wire] (r1) -- (inj); \draw[wire] (inj) -- (add); \draw[wire] (add) -- (sat); \draw[wire] (sat) -- (h);
+
+% S1, decay in the feedback path (the only part that differs from the baseline)
+\coordinate (P) at (7.5,0);
+\draw (h.east) -- (P);
+\fill (P) circle (1.2pt);
+\node[hl] (sh) at (6.2,-1.4) {$\lfloor h \gg k \rceil$};
+\node[op, draw=acc, line width=0.9pt] (sub) at (4.75,-1.4) {$-$};
+\draw[acc, line width=0.9pt, fill=acc!7] (4.1,-1.15) -- (4.1,-2.1) -- (3.55,-1.9) -- (3.55,-1.35) -- cycle;
+\coordinate (mxin1) at (4.1,-1.4); \coordinate (mxin0) at (4.1,-1.85);
+\coordinate (mxout) at (3.55,-1.625); \coordinate (mxsel) at (3.825,-2.0);
+\node[font=\scriptsize, anchor=east, inner sep=1.5pt] at (mxin1) {1};
+\node[font=\scriptsize, anchor=east, inner sep=1.5pt] at (mxin0) {0};
+\draw[wire] (P) |- (sh.east);
+\fill (7.5,-0.85) circle (1.2pt);
+\draw[wire] (7.5,-0.85) -| (sub.north);
+\draw[wire] (sh.west) -- (sub.east);
+\fill (5.3,-1.4) circle (1.2pt);
+\draw[wire] (5.3,-1.4) |- (mxin0);
+\draw[wire] (sub.west) -- (mxin1);
+\draw[wire] (mxout) -- (2.95,-1.625) |- (4.9,-0.6) -- (add.south);
+\node[lab, text=acc, anchor=north west, align=left] at (7.75,-1.15) {$h - \lfloor h\gg k\rceil$ se $m{=}1$\\$\lfloor h\gg k\rceil$ se $m{=}0$\\sem multiplicador};
+
+% per-head table
+\node[blk, font=\footnotesize] (lut) at (1.3,-2.6) {tabela da cabeça\\16 entradas};
+\node[anchor=east] (jin) at (-0.15,-2.6) {$j$};
+\draw[wire] (jin) -- (lut.west);
+\draw[wire] ($(lut.east)+(0,0.15)$) -| (mxsel);
+\node[font=\footnotesize, anchor=south] at (2.75,-2.45) {$m$};
+\draw[wire] ($(lut.east)+(0,-0.15)$) -| (sh.south);
+\node[font=\footnotesize, anchor=north] at (2.75,-2.75) {$k$};
+
+% S2
+\node[anchor=south, font=\footnotesize] at (7.95,0) {$h_t[n]$};
+\node[op] (m2) at (8.6,0) {$\times$};
+\node[anchor=south] (cin) at (8.6,0.45) {$C_t[n]$};
+\draw[wire] (P) -- (m2); \draw[wire] (cin) -- (m2);
+\node[reg] (r2) at (9.7,0) {};
+\draw[wire] (m2) -- (r2);
+\node[blk] (tree) at (11.0,0) {$\sum_{n=1}^{N}$};
+\node[blk] (outs) at (12.75,0) {$\gg G$, sat.};
+\node[anchor=west] (y) at (13.85,0) {$y_t$};
+\draw[wire] (r2) -- (tree); \draw[wire] (tree) -- (outs); \draw[wire] (outs) -- (y);
+\node[lab, anchor=north west, align=left] at (10.45,-0.55) {árvore de $\log_2 N$ níveis\\soma as $N$ vias};
+
+% baseline note
+\node[lab, anchor=north west, align=left] at (10.45,-1.75) {no baseline, o bloco laranja\\vira $\lfloor h\cdot a \gg 15\rceil$ (Q1.15, DSP)};
+\end{tikzpicture}

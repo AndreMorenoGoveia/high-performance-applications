@@ -1,0 +1,15 @@
+Janela $L=512$, modelo treinado (\%) & {\boldmath$90{,}4 \pm 0{,}7$} & {\boldmath$89{,}9 \pm 1{,}0$} & $-0{,}5$ pt ($p=0{,}54$) \\
+LAMBADA, Mamba-2 1,3B (\%) & \textbf{65{,}4} & \textbf{65{,}0} & $-0{,}4$ pt ($p=0{,}17$) \\
+Perplexidade WikiText-2, 1,3B & \textbf{10{,}48} & 10{,}50 & +0{,}2\% ($p<10^{-4}$) \\
+\midrule
+FPGA, blocos DSP & 80 & \textbf{48} & $-$40\% \\
+FPGA, ALMs & \textbf{1.873} & 3.299 & +76\% \\
+FPGA, \emph{lanes} no chip (112 DSPs) & 1 & \textbf{2} & 2$\times$ \\
+FPGA, vazão no chip (M\emph{tokens}/s) & 64{,}2 & \textbf{137{,}3} & 2{,}1$\times$ \\
+FPGA, F$_{\max}$ de pior caso, 85\,°C (MHz) & $65{,}5 \pm 1{,}5$ & {\boldmath$72{,}6 \pm 1{,}1$} & +11\% ($p=2\cdot10^{-13}$) \\
+FPGA, potência a 50\,MHz (mW) & \textbf{48{,}6} & 64{,}1 & +32\% \\
+\midrule
+ASIC, área ($\mu$m$^2$) & 126.896 & \textbf{72.337} & $-$43\% \\
+ASIC, energia por passo (pJ) & 123{,}6 & \textbf{82{,}8} & $-$33\% \\
+ASIC, F$_{\max}$ (MHz) & \textbf{366} & 306 & $-$16\% \\
+\bottomrule

@@ -1,0 +1,113 @@
+{
+  "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+  "asic_fmax_mhz": 305.5497957395386,
+  "asic_lane_area_um2": 72337.0,
+  "models": [
+    {
+      "model": "artigo (2 camadas)",
+      "layers": 2,
+      "H": 4,
+      "P": 32,
+      "N": 16,
+      "gpu_fp32": {
+        "us_per_token": 16.6374397277832,
+        "us_per_token_min_max": [
+          15.587856292724608,
+          20.355072021484375
+        ],
+        "tokens_per_s": 60105.4018143236,
+        "state_bytes": 16384,
+        "effective_GBps": 1.9695338066517558
+      },
+      "gpu_fp16": {
+        "us_per_token": 21.31507110595703,
+        "us_per_token_min_max": [
+          15.590399742126463,
+          42.711040496826165
+        ],
+        "tokens_per_s": 46915.16134424365,
+        "state_bytes": 8192,
+        "effective_GBps": 0.768658003464088
+      },
+      "lanes": [
+        {
+          "platform": "FPGA DE10-Nano (2 lanes, STA)",
+          "lanes": 2,
+          "mhz": 68.67,
+          "tokens_per_s": 536484.375
+        },
+        {
+          "platform": "ASIC 45 nm, 16 lanes (1.16 mm2)",
+          "lanes": 16,
+          "mhz": 305.5497957395386,
+          "tokens_per_s": 19096862.233721163
+        },
+        {
+          "platform": "ASIC 45 nm, 64 lanes (4.63 mm2)",
+          "lanes": 64,
+          "mhz": 305.5497957395386,
+          "tokens_per_s": 76387448.93488465
+        },
+        {
+          "platform": "ASIC 45 nm, 256 lanes (18.52 mm2)",
+          "lanes": 256,
+          "mhz": 305.5497957395386,
+          "tokens_per_s": 305549795.7395386
+        }
+      ]
+    },
+    {
+      "model": "camada Mamba do Nemotron 3 Super",
+      "layers": 1,
+      "H": 128,
+      "P": 64,
+      "N": 128,
+      "gpu_fp32": {
+        "us_per_token": 32.15103912353515,
+        "us_per_token_min_max": [
+          31.628799438476562,
+          32.5662727355957
+        ],
+        "tokens_per_s": 31103.193777273023,
+        "state_bytes": 4194304,
+        "effective_GBps": 260.9125001455827
+      },
+      "gpu_fp16": {
+        "us_per_token": 16.397823333740234,
+        "us_per_token_min_max": [
+          16.070144653320312,
+          37.69190216064453
+        ],
+        "tokens_per_s": 60983.70372989661,
+        "state_bytes": 2097152,
+        "effective_GBps": 255.78419248912027
+      },
+      "lanes": [
+        {
+          "platform": "FPGA DE10-Nano (2 lanes, STA)",
+          "lanes": 2,
+          "mhz": 68.67,
+          "tokens_per_s": 2095.64208984375
+        },
+        {
+          "platform": "ASIC 45 nm, 16 lanes (1.16 mm2)",
+          "lanes": 16,
+          "mhz": 305.5497957395386,
+          "tokens_per_s": 74597.1181004733
+        },
+        {
+          "platform": "ASIC 45 nm, 64 lanes (4.63 mm2)",
+          "lanes": 64,
+          "mhz": 305.5497957395386,
+          "tokens_per_s": 298388.4724018932
+        },
+        {
+          "platform": "ASIC 45 nm, 256 lanes (18.52 mm2)",
+          "lanes": 256,
+          "mhz": 305.5497957395386,
+          "tokens_per_s": 1193553.8896075727
+        }
+      ]
+    }
+  ]
+}

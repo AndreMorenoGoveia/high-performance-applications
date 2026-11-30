@@ -1,0 +1,23 @@
+\begin{tikzpicture}[fig]
+\def\W{0.16}
+% 16-bit word, h = 1023 (bits 0..9 set), occupies the 16 rightmost positions
+\node[anchor=east, font=\footnotesize, align=right] at (-0.1,0.15) {16 bits\\sem guarda};
+\foreach \b in {0,...,15} {
+  \pgfmathsetmacro{\x}{(31-\b)*\W}
+  \ifnum\b<10 \def\c{black!65}\else\def\c{white}\fi
+  \draw[fill=\c, draw=black!60] (\x,0) rectangle ++(\W,0.3);}
+% 32-bit word, h = 1023 * 2^10 (bits 10..19 set)
+\node[anchor=east, font=\footnotesize, align=right] at (-0.1,-0.75) {32 bits\\$G=10$};
+\foreach \b in {0,...,31} {
+  \pgfmathsetmacro{\x}{(31-\b)*\W}
+  \ifnum\b>9 \ifnum\b<20 \def\c{black!65}\else\def\c{white}\fi \else\def\c{black!8}\fi
+  \draw[fill=\c, draw=black!60] (\x,-0.9) rectangle ++(\W,0.3);}
+% k = 10 cut
+\draw[acc, line width=0.9pt, densely dashed] (22*\W,0.55) -- (22*\W,-1.05);
+\node[font=\footnotesize, text=acc, anchor=south] at (22*\W,0.55) {$\gg k$, $k=10$};
+\draw[decorate, decoration={brace, mirror, amplitude=3pt}, acc] (22*\W,-1.1) -- (32*\W,-1.1)
+  node[midway, below=3pt, font=\footnotesize, text=acc] {bits descartados};
+% outcomes
+\node[anchor=west, font=\footnotesize, align=left] at (32*\W+0.12,0.15) {$h\gg k=0$,\\congela};
+\node[anchor=west, font=\footnotesize, align=left] at (32*\W+0.12,-0.75) {$h\gg k=1.023$,\\decai};
+\end{tikzpicture}

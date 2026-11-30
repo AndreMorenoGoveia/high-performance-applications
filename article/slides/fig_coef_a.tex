@@ -1,0 +1,17 @@
+\begin{tikzpicture}[fig]
+%% (a) representable time constants on a log2(tau) axis
+\def\X#1{(#1+1)*0.47}
+\fill[black!7] ({\X{3.25}},-0.1) rectangle ({\X{9.97}},2.45);
+\node[lab, anchor=south] at ({\X{6.6}},2.45) {memória longa, $0{,}90 \leq \bar{A} \leq 0{,}999$};
+\draw[->] (0,-0.1) -- ({\X{12.4}},-0.1);
+\foreach \t/\l in {0/1, 2/4, 4/16, 6/64, 8/256, 10/1024} {\draw ({\X{\t}},-0.1) -- ++(0,-0.07) node[below, lab] {\l};}
+\node[lab, anchor=north] at ({\X{11.7}},-0.17) {$\infty$};
+\node[lab, anchor=north] at ({\X{5.5}},-0.55) {constante de tempo $\tau$ (passos)};
+\node[anchor=east, font=\footnotesize] at (-0.05,2.0) {Q1.15};
+\draw[line width=2.2pt, black!45] ({\X{-0.6}},2.0) -- ({\X{11.2}},2.0);
+\node[anchor=east, font=\footnotesize] at (-0.05,1.2) {PoT $2^{-k}$};
+\foreach \t in {-0.47, 0.53, 11.7} {\draw[fill=black!45] ({\X{\t}},1.2) circle (2.2pt);}
+\node[lab, anchor=west] at ({\X{1.6}},1.2) {nenhum nível entre $\bar{A}=0{,}5$ e $1$};
+\node[anchor=east, text=acc, font=\footnotesize] at (-0.05,0.45) {CPoT $1-2^{-k}$};
+\foreach \k in {1,...,11} {\pgfmathsetmacro{\lt}{log2(2^\k-0.5)} \draw[acc, fill=acc] ({\X{\lt}},0.45) circle (2.2pt);}
+\end{tikzpicture}

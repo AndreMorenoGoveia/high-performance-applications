@@ -1,156 +1,174 @@
 \begin{thebibliography}{10}
 
-\bibitem{abreu2024qs5}
-Steven Abreu, Jens~E. Pedersen, Kade~M. Heckel, and Alessandro Pierro.
-\newblock {Q-S5}: Towards quantized state space models.
-\newblock In {\em ICML Workshop on Next Generation of Sequence Modeling
-  Architectures}, 2024.
+\bibitem{ajayi2019openroad}
+T.~Ajayi, V.~A. Chhabria, M.~Foga{\c{c}}a, et~al.
+\newblock Toward an open-source digital flow: First learnings from the
+  {OpenROAD} project.
+\newblock In {\em ACM/IEEE Design Automation Conference (DAC)}, 2019.
 
-\bibitem{ecg5000}
-Yanping Chen, Eamonn Keogh, Bing Hu, Nurjahan Begum, Anthony Bagnall, Abdullah
-  Mueen, and Gustavo Batista.
-\newblock The {UCR} time series classification archive.
-\newblock \url{https://www.cs.ucr.edu/~eamonn/time_series_data/} (dataset
-  ECG5000), 2015.
+\bibitem{anthropic2025claude4}
+{Anthropic}.
+\newblock Introducing {Claude 4}.
+\newblock \url{https://www.anthropic.com/news/claude-4}, 2025.
+
+\bibitem{bouthillier2021variance}
+X.~Bouthillier, P.~Delaunay, M.~Bronzi, et~al.
+\newblock Accounting for variance in machine learning benchmarks.
+\newblock In {\em Proceedings of Machine Learning and Systems (MLSys)}, 2021.
+
+\bibitem{brodersen2010balanced}
+K.~H. Brodersen, C.~S. Ong, K.~E. Stephan, and J.~M. Buhmann.
+\newblock The balanced accuracy and its posterior distribution.
+\newblock In {\em International Conference on Pattern Recognition (ICPR)},
+  pages 3121--3124, 2010.
 
 \bibitem{chiang2025quamba}
-Hung-Yueh Chiang, Chi-Chih Chang, Natalia Frumkin, and Diana Marculescu.
+H.-Y. Chiang, C.-C. Chang, N.~Frumkin, and D.~Marculescu.
 \newblock Quamba: A post-training quantization recipe for selective state space
   models.
 \newblock In {\em International Conference on Learning Representations (ICLR)},
   2025.
-\newblock arXiv:2410.13889.
 
 \bibitem{chiang2025quamba2}
-Hung-Yueh Chiang, Chi-Chih Chang, and Diana Marculescu.
+H.-Y. Chiang, C.-C. Chang, and D.~Marculescu.
 \newblock Quamba2: A robust and scalable post-training quantization framework
   for selective state space models.
 \newblock In {\em International Conference on Machine Learning (ICML)}, 2025.
-\newblock arXiv:2503.22879.
-
-\bibitem{cho2025ptq4vm}
-Younghyun Cho, Changhun Lee, Seonggon Kim, and Eunhyeok Park.
-\newblock {PTQ4VM}: Post-training quantization for visual {Mamba}.
-\newblock In {\em IEEE/CVF Winter Conference on Applications of Computer Vision
-  (WACV)}, 2025.
 
 \bibitem{dao2024transformers}
-Tri Dao and Albert Gu.
+T.~Dao and A.~Gu.
 \newblock Transformers are {SSMs}: Generalized models and efficient algorithms
   through structured state space duality.
 \newblock In {\em International Conference on Machine Learning (ICML)}, 2024.
-\newblock arXiv:2405.21060.
+
+\bibitem{dau2019ucr}
+H.~A. Dau, A.~Bagnall, K.~Kamgar, et~al.
+\newblock The {UCR} time series archive.
+\newblock {\em IEEE/CAA Journal of Automatica Sinica}, 6(6):1293--1305, 2019.
 
 \bibitem{fuketa2026fqmamba2}
-Hiroshi Fuketa and Masakazu Hioki.
+H.~Fuketa and M.~Hioki.
 \newblock Hardware-friendly fully quantized {Mamba-2} model and its
   {FPGA}-based accelerator.
 \newblock {\em IEEE Access}, 2026.
 
-\bibitem{ganesaraja2026ternarymamba}
-Ramprasath Ganesaraja, Sahil~Dilip Panse, and Swathika N.
-\newblock Ternary {Mamba}: Grouped quantization-aware training of {W1.58A16}
-  state space models.
-\newblock {\em arXiv preprint arXiv:2606.18114}, 2026.
+\bibitem{gers2000forget}
+F.~A. Gers, J.~Schmidhuber, and F.~Cummins.
+\newblock Learning to forget: Continual prediction with {LSTM}.
+\newblock {\em Neural Computation}, 12(10):2451--2471, 2000.
 
 \bibitem{gu2024mamba}
-Albert Gu and Tri Dao.
+A.~Gu and T.~Dao.
 \newblock Mamba: Linear-time sequence modeling with selective state spaces.
 \newblock In {\em First Conference on Language Modeling (COLM)}, 2024.
-\newblock arXiv:2312.00752.
 
-\bibitem{haller2026pace}
-Patrick Haller, Filipe Laitenberger, and Alan Akbik.
-\newblock {PACE}: Periodic and channel-aligned encoding of four-bit recurrent
-  states.
-\newblock {\em arXiv preprint arXiv:2610.29545}, 2026.
+\bibitem{hochreiter1997lstm}
+S.~Hochreiter and J.~Schmidhuber.
+\newblock Long short-term memory.
+\newblock {\em Neural Computation}, 9(8):1735--1780, 1997.
 
-\bibitem{intel_cyclone5_handbook}
-Intel Corporation (Altera).
-\newblock {\em {Cyclone V} Device Handbook: Volume 1 -- Device Interfaces and
-  Integration}, 2023.
+\bibitem{holm1979}
+S.~Holm.
+\newblock A simple sequentially rejective multiple test procedure.
+\newblock {\em Scandinavian Journal of Statistics}, 6(2):65--70, 1979.
 
-\bibitem{kim2026ssdi8}
-Hyunwoo Kim, Byoungchan Ko, Minseok Kang, Minwoo Kim, Dongjin Lee, Jaehoon Lee,
-  Sungroh Yoon, and Dahuin Jung.
-\newblock {SSDi8}: Accurate and efficient 8-bit quantization for state space
-  duality.
-\newblock {\em arXiv preprint arXiv:2608.21952}, 2026.
+\bibitem{horowitz2014energy}
+M.~Horowitz.
+\newblock Computing's energy problem (and what we can do about it).
+\newblock In {\em IEEE International Solid-State Circuits Conference (ISSCC)},
+  pages 10--14, 2014.
+
+\bibitem{jacob2018quantization}
+B.~Jacob, S.~Kligys, B.~Chen, et~al.
+\newblock Quantization and training of neural networks for efficient
+  integer-arithmetic-only inference.
+\newblock In {\em IEEE/CVF Conference on Computer Vision and Pattern
+  Recognition (CVPR)}, pages 2704--2713, 2018.
 
 \bibitem{kim2025emamba}
-Jiyong Kim, Jaeho Lee, Jiahao Lin, Alish Kanani, Miao Sun, Umit~Y. Ogras, and
-  Jaehyun Park.
+J.~Kim, J.~Lee, J.~Lin, et~al.
 \newblock {eMamba}: Efficient acceleration framework for mamba models in edge
   computing.
 \newblock {\em ACM Transactions on Embedded Computing Systems}, 2025.
 
 \bibitem{li2024marca}
-Jinhao Li, Shan Huang, Jiaming Xu, Jun Liu, Li~Ding, Ningyi Xu, and Guohao Dai.
+J.~Li, S.~Huang, J.~Xu, et~al.
 \newblock {MARCA}: {Mamba} accelerator with {ReConfigurable} architecture.
 \newblock In {\em IEEE/ACM International Conference on Computer-Aided Design
   (ICCAD)}, 2024.
 
 \bibitem{li2025qmamba}
-Yinglong Li, Xiaoyu Liu, Jiacheng Li, Ruikang Xu, Yinda Chen, and Zhiwei Xiong.
+Y.~Li, X.~Liu, J.~Li, et~al.
 \newblock {QMamba}: Post-training quantization for vision state space models.
 \newblock {\em arXiv preprint arXiv:2501.13624}, 2025.
 
-\bibitem{liou2026replayssm}
-Ze-Wei Liou, Harris Nover, Amey Naik, Andrii Skliar, Igor Shovkun, Ido Shahaf,
-  and Tri Dao.
-\newblock {ReplaySSM}: Cache {SSM} inputs, not state.
-\newblock {\em arXiv preprint arXiv:2610.13778}, 2026.
+\bibitem{lin2016fixed}
+D.~D. Lin, S.~S. Talathi, and V.~S. Annapureddy.
+\newblock Fixed point quantization of deep convolutional networks.
+\newblock In {\em International Conference on Machine Learning (ICML)}, pages
+  2849--2858, 2016.
 
-\bibitem{liu2026hfrwkv}
-Shijie Liu, Zhenghao Zeng, Han Jiao, and Yihua Huang.
-\newblock {HFRWKV}: A high-performance fully on-chip hardware accelerator for
-  {RWKV}.
-\newblock {\em arXiv preprint arXiv:2601.02135}, 2026.
+\bibitem{merity2017wikitext}
+S.~Merity, C.~Xiong, J.~Bradbury, and R.~Socher.
+\newblock Pointer sentinel mixture models.
+\newblock In {\em International Conference on Learning Representations (ICLR)},
+  2017.
 
-\bibitem{lyu2026vimq}
-Shengzhe Lyu, Yuhan She, Patrick S.~Y. Hung, Ray C.~C. Cheung, and Weitao Xu.
-\newblock {ViM-Q}: Scalable algorithm-hardware co-design for vision mamba model
-  inference on {FPGA}.
-\newblock In {\em IEEE Symposium on Field-Programmable Custom Computing
-  Machines (FCCM)}, 2026.
-\newblock arXiv:2605.01935.
+\bibitem{miyashita2016log}
+D.~Miyashita, E.~H. Lee, and B.~Murmann.
+\newblock Convolutional neural networks using logarithmic data representation.
+\newblock {\em arXiv preprint arXiv:1603.01025}, 2016.
+
+\bibitem{kimi2026k26}
+{Moonshot AI}.
+\newblock {Kimi-K2.6}.
+\newblock \url{https://huggingface.co/moonshotai/Kimi-K2.6}, 2026.
+
+\bibitem{nvidia2026nemotron3ultra}
+{NVIDIA}.
+\newblock {Nemotron 3 Ultra}: Open, efficient mixture-of-experts hybrid
+  {Mamba}-{Transformer} model for agentic reasoning.
+\newblock {\em arXiv preprint arXiv:2606.15007}, 2026.
 
 \bibitem{oppenheim2010dtsp}
-Alan~V. Oppenheim and Ronald~W. Schafer.
+A.~V. Oppenheim and R.~W. Schafer.
 \newblock {\em Discrete-Time Signal Processing}.
 \newblock Pearson, 3 edition, 2010.
 
-\bibitem{tang2024bimamba}
-Shengkun Tang, Liqun Ma, Haonan Li, Mingjie Sun, and Zhiqiang Shen.
-\newblock {Bi-Mamba}: Towards accurate 1-bit state space models.
-\newblock {\em Transactions on Machine Learning Research (TMLR)}, 2025.
-\newblock arXiv:2411.11843.
+\bibitem{paperno2016lambada}
+D.~Paperno, G.~Kruszewski, A.~Lazaridou, et~al.
+\newblock The {LAMBADA} dataset: Word prediction requiring a broad discourse
+  context.
+\newblock In {\em Annual Meeting of the Association for Computational
+  Linguistics (ACL)}, pages 1525--1534, 2016.
+
+\bibitem{pocock1977}
+S.~J. Pocock.
+\newblock Group sequential methods in the design and analysis of clinical
+  trials.
+\newblock {\em Biometrika}, 64(2):191--199, 1977.
+
+\bibitem{vaswani2017attention}
+A.~Vaswani, N.~Shazeer, N.~Parmar, et~al.
+\newblock Attention is all you need.
+\newblock In {\em Advances in Neural Information Processing Systems (NeurIPS)},
+  2017.
 
 \bibitem{fastmamba2025}
-Aotao Wang, Haikuo Shao, Shaobo Ma, and Zhongfeng Wang.
+A.~Wang, H.~Shao, S.~Ma, and Z.~Wang.
 \newblock {FastMamba}: A high-speed and efficient {Mamba} accelerator on {FPGA}
   with accurate quantization.
 \newblock {\em arXiv preprint arXiv:2505.18975}, 2025.
 
 \bibitem{wei2025lightmamba}
-Renjie Wei, Songqiang Xu, Linfeng Zhong, Zebin Yang, Qingyu Guo, Yuan Wang,
-  Runsheng Wang, and Meng Li.
+R.~Wei, S.~Xu, L.~Zhong, et~al.
 \newblock {LightMamba}: Efficient {Mamba} acceleration on {FPGA} with
   quantization and hardware co-design.
 \newblock In {\em Design, Automation and Test in Europe (DATE)}, 2025.
-\newblock arXiv:2502.15260.
 
-\bibitem{yoon2025mambax}
-Dongho Yoon, Gungyu Lee, Jaewon Chang, Yunjae Lee, Dongjae Lee, and Minsoo Rhu.
-\newblock {Mamba-X}: An end-to-end vision mamba accelerator for edge computing
-  devices.
-\newblock {\em arXiv preprint arXiv:2508.02977}, 2025.
-
-\bibitem{yu2025slendermamba}
-Zhenxuan Yu, Takeshi Kojima, Yutaka Matsuo, and Yusuke Iwasawa.
-\newblock {Slender-Mamba}: Fully quantized {Mamba} in 1.58 bits from head to
-  toe.
-\newblock In {\em International Conference on Computational Linguistics
-  (COLING)}, 2025.
+\bibitem{glm2026glm51}
+{Z.ai}.
+\newblock {GLM-5.1}.
+\newblock \url{https://huggingface.co/zai-org/GLM-5.1}, 2026.
 
 \end{thebibliography}

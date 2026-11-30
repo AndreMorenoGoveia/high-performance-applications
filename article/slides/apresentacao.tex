@@ -1,0 +1,329 @@
+\documentclass[aspectratio=169]{beamer}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazilian]{babel}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc, backgrounds, decorations.pathreplacing}
+
+\definecolor{talosgreen}{RGB}{92,76,196}
+\definecolor{softgreen}{RGB}{243,240,252}
+\definecolor{darkgreen}{RGB}{54,42,128}
+\definecolor{accent}{RGB}{192,96,20}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+\setbeamercolor{structure}{fg=talosgreen}
+\setbeamercolor{frametitle}{bg=talosgreen!8,fg=talosgreen}
+\setbeamercolor{title}{fg=white}
+\setbeamercolor{subtitle}{fg=white}
+\setbeamercolor{block title}{bg=talosgreen!12,fg=talosgreen}
+\setbeamercolor{block body}{bg=softgreen,fg=black}
+\setbeamercolor{itemize item}{fg=talosgreen}
+\setbeamercolor{itemize subitem}{fg=darkgreen}
+\setbeamercolor{palette primary}{bg=talosgreen,fg=white}
+\setbeamercolor{palette secondary}{bg=talosgreen!80,fg=white}
+\setbeamercolor{palette tertiary}{bg=darkgreen,fg=white}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\setbeamerfont{block title}{size=\small}
+\setbeamertemplate{itemize/enumerate body begin}{\small}
+
+% Referências completas no rodapé
+\setbeamerfont{footnote}{size=\tiny}
+\setbeamercolor{footnote}{fg=darkgreen}
+\setbeamercolor{footnote mark}{fg=talosgreen}
+\renewcommand{\footnoterule}{\vspace{0.4em}\hrule width 0.4\textwidth height 0.4pt\vspace{0.4em}}
+\newcommand{\fonte}[1]{\footnote[frame]{#1}}
+\addtobeamertemplate{frametitle}{\setcounter{footnote}{0}}{}
+
+% Figuras e números do artigo (gerados por sw/make_paper_assets.py)
+\graphicspath{{../paper/figures/}}
+\input{../paper/figures/figstyle.tex}
+\input{../paper/generated/macros_numbers.tex}
+\input{../paper/generated/macros_ptq.tex}
+\input{../paper/generated/macros_ablation.tex}
+
+\title{Deslocamento como Alternativa à Multiplicação \\ em Aceleradores de Hardware para LLMs Recorrentes}
+\author{André Moreno Goveia \\ \scriptsize 13682785}
+\institute{Escola Politécnica da USP}
+\date{2026}
+
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ------------------------------------------------------------
+\begin{frame}{Custo por \textit{token} no Transformer e no SSM}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \resizebox{\linewidth}{!}{%
+      \begin{tikzpicture}[fig]
+        \draw[->] (0,0) -- (4.3,0) node[below left, lab] {posição $L$ na sequência};
+        \draw[->] (0,0) -- (0,2.7) node[above right, lab, anchor=south west] {custo para gerar o \emph{token} $L$};
+        \draw[thick] (0.05,0.12) -- (4.0,2.45);
+        \node[lab, anchor=south east, text=black, rotate=30.6] at (3.95,2.3) {Transformer (atenção) $\propto L$};
+        \draw[acc, line width=1.2pt] (0.05,0.55) -- (4.0,0.55);
+        \node[lab, anchor=south east, text=acc] at (4.0,0.58) {SSM, constante};
+      \end{tikzpicture}}
+    \end{column}
+    \hfill
+    \begin{column}{0.42\textwidth}
+      \begin{itemize}
+        \item O Transformer consulta todo o passado.
+        \item O SSM guarda um \textbf{estado fixo}.
+        \item Custo por \textit{token} constante.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------
+\begin{frame}{Nemotron 3 Ultra e modelos abertos de porte semelhante}
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{llcccc}
+    \toprule
+    \textbf{Modelo} & \textbf{Camadas} & \textbf{GPQA} & \textbf{SWE} & \textbf{RULER 1M} & \textbf{Velocidade} \\
+    \midrule
+    \textcolor{accent}{\textbf{Nemotron 3 Ultra}} & Mamba-2 + atenção & 87,0 & 70,7 & \textbf{94,7} & \textbf{5,9$\times$} \\
+    Qwen3.5-397B & DeltaNet + atenção & 87,1 & 73,6 & 90,1 & 3,7$\times$ \\
+    Kimi-K2.6 & só atenção & \textbf{91,0} & 75,7 & --- & 1,2$\times$ \\
+    GLM-5.1 & só atenção & 86,1 & \textbf{76,2} & --- & 1$\times$ \\
+    \midrule
+    Claude Sonnet 4 & --- & --- & 72,7 & --- & --- \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{1.2em}
+  \begin{block}{}
+    \centering Acurácia próxima, geração \textbf{até 5,9$\times$ mais rápida}.\fonte{NVIDIA. \textit{Nemotron 3 Ultra.} arXiv:2606.15007, 2026. Anthropic. \textit{Introducing Claude 4}, 2025.}
+  \end{block}
+\end{frame}
+
+% ------------------------------------------------------------
+\begin{frame}{SSMs em sequências de DNA}
+  \vspace{0.5em}
+  \begin{block}{DNA, sequências de milhões de bases}
+    \begin{itemize}
+      \item Mamba iguala o Transformer com \textbf{3 a 4$\times$ menos parâmetros}.\fonte{A. Gu e T. Dao. \textit{Mamba.} COLM, 2024. Y. Schiff et al. \textit{Caduceus.} ICML, 2024.}
+      \item Caduceus, \textbf{1,9 M} parâmetros, supera um Transformer de \textbf{500 M}.
+    \end{itemize}
+  \end{block}
+\end{frame}
+
+% ------------------------------------------------------------
+\begin{frame}{Decaimento na recorrência do Mamba-2}
+  \vspace{0.6em}
+  \begin{block}{Recorrência do Mamba-2}
+    \[
+      \mathbf{h}_t = \colorbox{accent!20}{$\bar{A}_t\, \mathbf{h}_{t-1}$} + \Delta_t\, x_t\, \mathbf{B}_t,
+      \qquad \bar{A}_t \in (0,1)
+    \]
+  \end{block}
+  \vspace{0.6em}
+  \begin{itemize}
+    \item $\bar{A}_t$ diz quanto da memória sobrevive a cada passo.
+    \item Uma \textbf{multiplicação} por elemento do estado, a cada \textit{token}.\fonte{T. Dao e A. Gu. \textit{Transformers are SSMs.} ICML, 2024.}
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------
+\begin{frame}{Custo da multiplicação do decaimento}
+  \vspace{1em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Volume}
+        \centering {\Large \textbf{2 milhões}}\\[0.2em]
+        \small multiplicações por camada e por \textit{token} no Nemotron 3 Ultra
+      \end{block}
+    \end{column}
+    \hfill
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Energia em 45\,nm}
+        \centering {\Large \textbf{3,1\,pJ} vs \textbf{0,1\,pJ}}\\[0.2em]
+        \small multiplicar 32 bits vs somar\fonte{M. Horowitz. \textit{Computing's Energy Problem.} ISSCC, 2014.}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{1em}
+  \begin{center}
+    A proposta troca a multiplicação por \textbf{deslocamento de bits}.
+  \end{center}
+\end{frame}
+
+% ------------------------------------------------------------
+\begin{frame}{Limite da potência de dois}
+  \centering
+  \resizebox{0.7\textwidth}{!}{\input{fig_coef_a.tex}}
+
+  \vspace{0.6em}
+  \begin{itemize}
+    \item Na memória longa, $\bar{A}_t$ fica entre \textbf{0,90 e 0,999}.
+    \item Não há potência de dois entre 0,5 e 1.
+    \item Com $0{,}99 \rightarrow 0{,}5$, o canal esquece em 1 ou 2 passos.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------
+\begin{frame}{Aproximação do complemento}
+  \vspace{1em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \begin{itemize}
+        \item Perto de 1, o pequeno é $1-\bar{A}_t$.
+        \item $1 - 0{,}998 = 0{,}002 \approx 2^{-9}$.
+        \item $\tau$ fica em 512 passos, contra 500.
+      \end{itemize}
+    \end{column}
+    \hfill
+    \begin{column}{0.47\textwidth}
+      \begin{block}{CPoT}
+        \centering
+        $\bar{A}_t \approx 1 - 2^{-k}$\\[0.4em]
+        $\bar{A}_t\,h \approx h - (h \gg k)$\\[0.4em]
+        \small um deslocamento e uma subtração
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------
+\begin{frame}{Zona morta no estado inteiro}
+  \centering
+  \vspace{0.4em}
+  \resizebox{0.62\textwidth}{!}{\input{fig_coef_b.tex}}
+
+  \vspace{1em}
+  \begin{itemize}
+    \item Com estado pequeno, $h \gg k = 0$ e \textbf{o estado congela}.
+    \item Com 10 bits de guarda, os bits ficam acima do corte e o estado decai.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------
+\begin{frame}{Precisão do estado inteiro}
+  \centering
+  \includegraphics[width=0.7\textwidth]{fig_long_memory.pdf}
+
+  \vspace{0.4em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \begin{itemize}
+        \item A correção usa 32 bits, bits de guarda e arredondamento.
+      \end{itemize}
+    \end{column}
+    \hfill
+    \begin{column}{0.46\textwidth}
+      \begin{block}{Legado $\rightarrow$ proposto}
+        \small
+        SQNR de \SqnrLegacy $\rightarrow$ \textbf{\SqnrProposed\,dB}\\
+        Tarefa de \acc{win}{S5cpots16}\% $\rightarrow$ \textbf{\acc{win}{S5}\%}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------
+\begin{frame}{Verificação na placa}
+  \centering
+  \resizebox{0.82\textwidth}{!}{\input{../paper/figures/fig_lane.tex}}
+
+  \vspace{0.8em}
+  \begin{itemize}
+    \item Na DE0-CV, \BoardTokens{} \textit{tokens} com \textbf{zero erros}.
+    \item Dados reais do \textbf{Mamba-2 1,3B}.
+    \item Correta até \textbf{\BoardPassMhz\,MHz}.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------
+\begin{frame}{Acurácia contra o multiplicador}
+  \vspace{1em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \begin{block}{LLMs Mamba-2, sem retreino}
+        \centering {\Large \textbf{$\leq$ \PtqLqMax{} ponto}}\\[0.2em]
+        \small no LAMBADA, de 130M a 1,3B\\
+        sem diferença significativa
+      \end{block}
+    \end{column}
+    \hfill
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Modelo treinado com o hardware}
+        \centering {\Large \textbf{\acc{win}{S5}\% vs \acc{win}{S2}\%}}\\[0.2em]
+        \small CPoT vs multiplicador\\
+        $p = 0{,}54$
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------
+\begin{frame}{Custo e vazão na FPGA}
+  \vspace{0.4em}
+  \centering
+  \setlength{\tabcolsep}{6pt}
+  \begin{tabular}{lccc}
+    \toprule
+    & \textbf{Multiplicador} & \textbf{CPoT} & \textbf{CPoT vs mult.} \\
+    \midrule
+    DSPs por \textit{lane} & \DspMult & \textbf{\DspCpot} & $-$\DspSaving \\
+    \textit{Lanes} no chip & \LanesMult & \textbf{\LanesCpot} & 2$\times$ \\
+    Vazão (M\textit{tokens}/s) & 64,2 & \textbf{137,3} & \textbf{\ChipSpeedup$\times$} \\
+    F$_{\max}$ (MHz) & 65,5 & \textbf{72,6} & +11\% \\
+    \midrule
+    Lógica (ALMs) & \textbf{\AlmMult} & \AlmCpot & +76\% \\
+    Potência (mW) & \textbf{48,6} & 64,1 & +32\% \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.8em}
+  \begin{block}{}
+    \centering O DSP é o recurso escasso. A lógica sobra.
+  \end{block}
+\end{frame}
+
+% ------------------------------------------------------------
+\begin{frame}{Área e energia no ASIC}
+  \vspace{0.6em}
+  \centering
+  \setlength{\tabcolsep}{6pt}
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{45\,nm} & \textbf{Multiplicador} & \textbf{CPoT} & \textbf{CPoT vs mult.} \\
+    \midrule
+    Área ($\mu$m$^2$) & \AsicAreaMult & \textbf{\AsicAreaCpot} & $-$\AsicAreaSaving \\
+    Energia por passo (pJ) & \AsicEnergyMult & \textbf{\AsicEnergyCpot} & $-$\AsicEnergySaving \\
+    F$_{\max}$ (MHz) & \textbf{\AsicFmaxMult} & \AsicFmaxCpot & $-$16\% \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.4em}
+  {\scriptsize Estimativa Yosys + OpenROAD, com a atividade de dados reais.}
+
+  \vspace{0.8em}
+  \begin{block}{}
+    \centering Sem bloco dedicado, o multiplicador é caro.
+  \end{block}
+\end{frame}
+
+%------------------------------------------------
+\begin{frame}[plain]
+  \vfill
+  \centering
+  {\Large\color{darkgreen} Obrigado!}
+  \vfill
+  {\footnotesize André Moreno Goveia \quad$\cdot$\quad Escola Politécnica da USP \quad$\cdot$\quad 2026}
+  \vspace{1em}
+\end{frame}
+
+\end{document}

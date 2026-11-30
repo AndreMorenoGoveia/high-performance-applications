@@ -1,0 +1,27 @@
+{
+  "clock_mhz": 250,
+  "source": "real_vectors_1.3b.npz",
+  "mean_input_activity": {
+    "x_in": 0.11571358748778103,
+    "m_in": 0.0,
+    "k_in": 0.0004887585532746823,
+    "j_in": 0.3411534701857283,
+    "a_q15_in": 0.00012218963831867058,
+    "b_flat": 0.44374694525904196,
+    "c_flat": 0.44289925464320623
+  },
+  "results": {
+    "scan_cpot_s32_g10_round": {
+      "power_total_w": 0.0207,
+      "energy_pj_per_cycle": 82.8
+    },
+    "scan_mult_q15_s32_g10": {
+      "power_total_w": 0.0309,
+      "energy_pj_per_cycle": 123.60000000000001
+    },
+    "scan_cpot_s16_g0_trunc": {
+      "power_total_w": 0.0156,
+      "energy_pj_per_cycle": 62.4
+    }
+  }
+}

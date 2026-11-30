@@ -1,46 +1,46 @@
 This is BibTeX, Version 0.99d (TeX Live 2023/Debian)
 Capacity: max_strings=200000, hash_size=200000, hash_prime=170003
 The top-level auxiliary file: main.aux
-The style file: plain.bst
+The style file: abbrv.bst
 Database file #1: references.bib
-You've used 24 entries,
+You've used 30 entries,
             2118 wiz_defined-function locations,
-            604 strings with 8971 characters,
-and the built_in function-call counts, 7989 in all, are:
-= -- 682
-> -- 605
-< -- 0
-+ -- 239
-- -- 214
-* -- 558
-:= -- 1443
-add.period$ -- 78
-call.type$ -- 24
-change.case$ -- 179
+            643 strings with 8661 characters,
+and the built_in function-call counts, 9961 in all, are:
+= -- 933
+> -- 508
+< -- 5
++ -- 204
+- -- 170
+* -- 616
+:= -- 1642
+add.period$ -- 90
+call.type$ -- 30
+change.case$ -- 165
 chr.to.int$ -- 0
-cite$ -- 24
-duplicate$ -- 277
-empty$ -- 529
-format.name$ -- 214
-if$ -- 1580
+cite$ -- 30
+duplicate$ -- 409
+empty$ -- 824
+format.name$ -- 170
+if$ -- 2112
 int.to.chr$ -- 0
-int.to.str$ -- 24
-missing$ -- 23
-newline$ -- 129
-num.names$ -- 46
-pop$ -- 219
+int.to.str$ -- 30
+missing$ -- 28
+newline$ -- 153
+num.names$ -- 60
+pop$ -- 225
 preamble$ -- 1
-purify$ -- 156
+purify$ -- 135
 quote$ -- 0
-skip$ -- 168
+skip$ -- 297
 stack$ -- 0
-substring$ -- 122
-swap$ -- 34
-text.length$ -- 0
+substring$ -- 475
+swap$ -- 96
+text.length$ -- 5
 text.prefix$ -- 0
 top$ -- 0
-type$ -- 94
+type$ -- 118
 warning$ -- 0
-while$ -- 46
-width$ -- 26
-write$ -- 255
+while$ -- 85
+width$ -- 32
+write$ -- 313
